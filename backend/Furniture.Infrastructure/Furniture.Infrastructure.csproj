@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Infrastructure = talking to the outside world: SQL Server via EF Core,
+    ASP.NET Core Identity storage, migrations, token creation.
+  -->
+
+  <ItemGroup>
+    <!-- EF Core provider for SQL Server (all queries are parameterized). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />
+    <!-- Identity: users, roles, password hashing, lockout. -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.11" />
+    <!-- Lets the /health endpoint check that the database is reachable. -->
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.11" />
+    <!-- Creates signed JWT access tokens (same library version the JwtBearer validator uses). -->
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="7.1.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Furniture.Application\Furniture.Application.csproj" />
+    <ProjectReference Include="..\Furniture.Domain\Furniture.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

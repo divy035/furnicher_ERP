@@ -1,0 +1,134 @@
+# Local development setup
+
+## 1. Required tools
+
+| Tool | Check command | Verified on this machine (Phase 0) |
+|---|---|---|
+| .NET SDK 8 or newer | `dotnet --list-sdks` | SDK 10.0.401 |
+| .NET 8 runtime (ASP.NET Core 8) | `dotnet --list-runtimes` | 8.0.31 |
+| SQL Server LocalDB | `sqllocaldb info` | MSSQLLocalDB |
+| Node.js (needed from Phase 9) | `node --version` | v26.13.1 |
+| Git | `git --version` | **Not installed** — install from https://git-scm.com |
+
+The projects target **net8.0**. A newer SDK (like 10.x) can build net8.0 projects; the
+.NET 8 runtime must be installed to run them.
+
+## 2. Build and test
+
+From the `backend` folder:
+
+```powershell
+dotnet build FurnitureBusiness.sln   # restores NuGet packages and compiles all projects
+dotnet test FurnitureBusiness.sln    # runs every xUnit test
+```
+
+## 3. Create the local database (once, and after every new migration)
+
+From the `FurnitureBusiness` folder:
+
+```powershell
+dotnet tool restore                      # installs the pinned dotnet-ef tool (dotnet-tools.json)
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet ef database update --project backend\Furniture.Infrastructure --startup-project backend\Furniture.Api
+```
+
+This creates `FurnitureBusiness_Dev` on LocalDB and applies all migrations. The first time the
+API starts in Development, it adds a few sample categories and items. See [DATABASE.md](DATABASE.md).
+
+> After adding a migration, run `database update` **without** `--no-build`, so the new
+> migration is compiled first.
+>
+> If Visual Studio is debugging the API, its files are locked and a command-line build may fail
+> with "file is locked by Furniture.Api". Stop debugging first (Shift+F5), or add `-c Release`
+> to the `dotnet build`/`dotnet ef` commands.
+
+## 3a. Set the JWT signing key (once per machine)
+
+The API will not start without a secret key for signing login tokens. Generate a random key
+and store it in **user secrets**. These are kept in your Windows profile, not in the project, so
+they never go into Git:
+
+```powershell
+$bytes = New-Object byte[] 64
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --project backend\Furniture.Api
+```
+
+Check it is set (this shows the name only): `dotnet user-secrets list --project backend\Furniture.Api`.
+In production, set the environment variable `Jwt__SigningKey` instead.
+
+## 3b. Create the first administrator (once per database)
+
+```powershell
+dotnet run --project backend\Furniture.Api -- create-admin --username owner --full-name "Shop Owner"
+```
+
+Type the password at the hidden prompt, twice. It must be at least 10 characters with an
+uppercase letter, a lowercase letter and a digit. The command refuses to run if an Admin
+already exists. After this, the Admin creates other users from the app or Swagger
+(`POST /api/v1/users`).
+
+## 4. Run the API
+
+```powershell
+dotnet run --project Furniture.Api --launch-profile https
+```
+
+- `--launch-profile https` uses the settings in `Furniture.Api/Properties/launchSettings.json`:
+  URLs `https://localhost:7080` and `http://localhost:5080`, environment `Development`.
+- Use `--launch-profile http` to run on HTTP only.
+- Press `Ctrl+C` to stop.
+
+Or in Visual Studio: open `backend/FurnitureBusiness.sln`, set **Furniture.Api** as the startup
+project, choose the `https` profile and press F5.
+
+If the browser warns about the HTTPS certificate, trust the development certificate once:
+
+```powershell
+dotnet dev-certs https --trust
+```
+
+## 5. Open Swagger
+
+With the API running, open **https://localhost:7080/swagger** (or http://localhost:5080/swagger).
+Swagger is only enabled in the `Development` environment.
+
+To call protected endpoints from Swagger:
+
+1. Open `POST /api/v1/auth/login` → **Try it out**, enter your user name and password → **Execute**.
+2. Copy the `accessToken` value from the response.
+3. Click **Authorize** (top right), paste the token, click **Authorize**, then **Close**.
+4. Now `GET /api/v1/auth/me` and the `/api/v1/users` endpoints work. The token lasts 15 minutes;
+   log in again when you get 401.
+
+## 6. Health check
+
+`GET /api/v1/health` checks the API and the database, and returns:
+
+```json
+{ "status": "Healthy", "checkedAtUtc": "2026-12-01T05:12:08.62Z" }
+```
+
+HTTP 200 = healthy. HTTP 503 = a check failed; for example, LocalDB is not available or the
+database has not been created yet (run step 3).
+
+## 7. Configuration and secrets
+
+| File | Purpose | Contains secrets? |
+|---|---|---|
+| `appsettings.json` | Defaults for all environments | No — placeholder connection string only |
+| `appsettings.Development.json` | Local overrides; LocalDB connection (Windows login, no password) | No |
+| User secrets (`dotnet user-secrets`) | Local secrets such as JWT signing key (Phase 2) | Yes — stored outside the project folder |
+| Environment variables | Production connection string and secrets | Yes — never committed |
+
+Set a local secret (example, used from Phase 2):
+
+```powershell
+dotnet user-secrets set "Jwt:SigningKey" "<a long random value>" --project Furniture.Api
+```
+
+Production connection string (environment variable; `__` means a nested setting):
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "<production connection string>"
+```

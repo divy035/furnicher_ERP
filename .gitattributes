@@ -1,0 +1,18 @@
+# Normalize line endings: stored as LF in Git, checked out as native on each OS.
+* text=auto
+
+# Better diffs for C#
+*.cs     text diff=csharp
+*.csproj text
+*.sln    text eol=crlf
+*.md     text
+*.json   text
+
+# Shell scripts must keep LF so they run on Linux servers
+*.sh     text eol=lf
+
+# Binary files
+*.png    binary
+*.jpg    binary
+*.ico    binary
+*.pdf    binary

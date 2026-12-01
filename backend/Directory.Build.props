@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Settings shared by EVERY project under backend/.
+    Keeping them here means each .csproj stays short and all projects
+    always target the same framework.
+  -->
+  <PropertyGroup>
+    <!-- .NET 8 (LTS). The installed SDK is newer, but it builds net8.0 fine
+         and the .NET 8 runtime is installed to run it. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Compiler warns when a value might be null. Catches many bugs early. -->
+    <Nullable>enable</Nullable>
+    <!-- Common "using" lines (System, System.Linq, ...) are added automatically. -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Treat nullable warnings as errors so they cannot be ignored. -->
+    <WarningsAsErrors>nullable</WarningsAsErrors>
+  </PropertyGroup>
+</Project>

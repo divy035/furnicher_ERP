@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Domain = the heart of the business: entities (Customer, Sale, LedgerEntry...)
+    and enums. It has NO dependencies on databases, web or other projects.
+    Entities are added in Phase 1.
+  -->
+
+</Project>
