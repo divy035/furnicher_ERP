@@ -26,6 +26,8 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
             t.HasCheckConstraint("CK_Items_SellingPrice_NonNegative", "[SellingPrice] >= 0");
             t.HasCheckConstraint("CK_Items_CostPrice_NonNegative", "[CostPrice] IS NULL OR [CostPrice] >= 0");
             t.HasCheckConstraint("CK_Items_Code_NotBlank", "LEN(LTRIM(RTRIM([Code]))) > 0");
+            // A service (TracksStock = 0) can never hold stock.
+            t.HasCheckConstraint("CK_Items_Service_NoStock", "[TracksStock] = 1 OR [CurrentStock] = 0");
         });
 
         b.HasKey(x => x.Id);
@@ -36,7 +38,11 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
         b.Property(x => x.Description).HasMaxLength(1000);
         b.Property(x => x.Unit).HasMaxLength(20).IsRequired();
         b.Property(x => x.CurrentStock).HasPrecision(ConfigurationHelpers.QuantityPrecision, ConfigurationHelpers.QuantityScale);
+        b.Property(x => x.TracksStock).HasDefaultValue(true);
         b.Property(x => x.RowVersion).IsRowVersion();
+
+        // Filtering/sorting the item list by category and by stock.
+        b.HasIndex(x => x.CategoryId);
 
         b.HasOne(x => x.Category).WithMany(c => c.Items)
             .HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);

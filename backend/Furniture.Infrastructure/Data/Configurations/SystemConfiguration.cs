@@ -76,6 +76,7 @@ internal sealed class DocumentCounterConfiguration : IEntityTypeConfiguration<Do
         b.HasData(
             new DocumentCounter { DocumentType = DocumentType.Customer, Prefix = "C-", NextNumber = 1, PadLength = 5 },
             new DocumentCounter { DocumentType = DocumentType.SaleInvoice, Prefix = "INV-", NextNumber = 1, PadLength = 6 },
-            new DocumentCounter { DocumentType = DocumentType.PaymentReceipt, Prefix = "RCPT-", NextNumber = 1, PadLength = 6 });
+            new DocumentCounter { DocumentType = DocumentType.PaymentReceipt, Prefix = "RCPT-", NextNumber = 1, PadLength = 6 },
+            new DocumentCounter { DocumentType = DocumentType.LedgerAdjustment, Prefix = "ADJ-", NextNumber = 1, PadLength = 6 });
     }
 }

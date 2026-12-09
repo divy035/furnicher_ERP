@@ -1,0 +1,55 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import type { CustomerResponse } from '../api/types'
+import { useApiData } from '../hooks/useApiData'
+import { NotFoundPage } from '../pages/NotFoundPage'
+import { BalanceAmount } from './BalanceAmount'
+import { LoadError, Loading } from './Feedback'
+
+/**
+ * Loads the customer for a sale or payment form and decides whether the form may be shown:
+ * not found, failed, loading, or inactive (the server refuses sales and payments for inactive customers,
+ * so the form is not offered at all). Otherwise it renders the form with the customer.
+ */
+export function CustomerGate({ customerId, children }: { customerId: string; children: (customer: CustomerResponse) => ReactNode }) {
+  const { data, error, reload } = useApiData<CustomerResponse>(`/api/v1/customers/${customerId}`)
+
+  if (error?.status === 404) {
+    return <NotFoundPage />
+  }
+  if (error) {
+    return <LoadError error={error} onRetry={reload} what="this customer" />
+  }
+  if (!data) {
+    return <Loading what="customer" />
+  }
+  if (!data.isActive) {
+    return (
+      <section>
+        <h1>{data.name} is inactive</h1>
+        <p>Sales and payments cannot be added for an inactive customer (nor adjustments to the khata). An Admin can activate the customer from their page.</p>
+        <p>
+          <Link to={`/customers/${data.id}`}>← Back to {data.name}</Link>
+        </p>
+      </section>
+    )
+  }
+  return <>{children(data)}</>
+}
+
+/** "Sale for Ramesh Kumar (C-00012) · Balance ₹9,000.00 Due", shown above a form so the right customer is obvious. */
+export function CustomerContext({ customer, action }: { customer: CustomerResponse; action: string }) {
+  return (
+    <>
+      <p>
+        <Link to={`/customers/${customer.id}`}>← Back to {customer.name}</Link>
+      </p>
+      <h1>
+        {action} for {customer.name}
+      </h1>
+      <p className="muted">
+        {customer.code} · {customer.phone} · Balance right now: <BalanceAmount balance={customer.balance.balance} status={customer.balance.status} />
+      </p>
+    </>
+  )
+}

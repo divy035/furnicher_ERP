@@ -7,7 +7,7 @@
 | .NET SDK 8 or newer | `dotnet --list-sdks` | SDK 10.0.401 |
 | .NET 8 runtime (ASP.NET Core 8) | `dotnet --list-runtimes` | 8.0.31 |
 | SQL Server LocalDB | `sqllocaldb info` | MSSQLLocalDB |
-| Node.js (needed from Phase 9) | `node --version` | v26.13.1 |
+| Node.js 22 or newer (frontend, Phase 9) | `node --version` | v26.13.1 (npm 11.20.0) |
 | Git | `git --version` | **Not installed** — install from https://git-scm.com |
 
 The projects target **net8.0**. A newer SDK (like 10.x) can build net8.0 projects; the
@@ -111,6 +111,32 @@ To call protected endpoints from Swagger:
 
 HTTP 200 = healthy. HTTP 503 = a check failed; for example, LocalDB is not available or the
 database has not been created yet (run step 3).
+
+## 6a. Backup and restore the database
+
+```powershell
+& "C:\Furnicher ERP\backup-database.ps1"                                                   # makes backups\FurnitureBusiness_Dev_<date>_<time>.bak and checks it
+& "C:\Furnicher ERP\restore-database.ps1" -BackupFile "<path to the .bak file>"           # restores into a NEW database ..._Restored, live data untouched
+```
+
+Read [BACKUP.md](BACKUP.md) before replacing a live database. Copy backups to another drive or a cloud folder, and never commit them.
+
+## 6b. Run the frontend (from Phase 9)
+
+With the API running (step 4) and an Admin created (step 3b), in a second terminal:
+
+```powershell
+cd frontend
+npm install        # first time only
+npm run dev
+```
+
+Open **http://localhost:5173** (not `127.0.0.1`) in Edge, Chrome or Firefox and log in. The dev server forwards `/api` to `https://localhost:7080`, so the login cookie works and no CORS setup is needed. Details, commands and the folder map: [../frontend/README.md](../frontend/README.md).
+
+```powershell
+npm test           # frontend tests
+npm run build      # production build into frontend\dist
+```
 
 ## 7. Configuration and secrets
 

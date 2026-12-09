@@ -35,6 +35,11 @@ public sealed class HealthEndpointTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadAsStringAsync();
         Assert.Contains("/api/v1/health", json);
+        // Every business API is described, so Swagger can show (and try) all of them.
+        foreach (var path in new[] { "/api/v1/customers", "/api/v1/items", "/api/v1/item-categories", "/api/v1/sales", "/api/v1/payments" })
+        {
+            Assert.Contains(path, json);
+        }
     }
 
     [Fact]

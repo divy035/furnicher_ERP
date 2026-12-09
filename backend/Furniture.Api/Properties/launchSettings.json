@@ -20,6 +20,14 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+    },
+    "Create first admin (one time)": {
+      "commandName": "Project",
+      "commandLineArgs": "create-admin --username divym --full-name \"Divy Mevada\"",
+      "launchBrowser": false,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
     }
   }
 }

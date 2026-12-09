@@ -257,6 +257,13 @@ namespace Furniture.Infrastructure.Data.Migrations
                             NextNumber = 1L,
                             PadLength = 6,
                             Prefix = "RCPT-"
+                        },
+                        new
+                        {
+                            DocumentType = "LedgerAdjustment",
+                            NextNumber = 1L,
+                            PadLength = 6,
+                            Prefix = "ADJ-"
                         });
                 });
 
@@ -310,6 +317,11 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<bool>("TracksStock")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -341,6 +353,8 @@ namespace Furniture.Infrastructure.Data.Migrations
                             t.HasCheckConstraint("CK_Items_CostPrice_NonNegative", "[CostPrice] IS NULL OR [CostPrice] >= 0");
 
                             t.HasCheckConstraint("CK_Items_SellingPrice_NonNegative", "[SellingPrice] >= 0");
+
+                            t.HasCheckConstraint("CK_Items_Service_NoStock", "[TracksStock] = 1 OR [CurrentStock] = 0");
                         });
                 });
 

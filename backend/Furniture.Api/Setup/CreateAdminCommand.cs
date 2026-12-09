@@ -29,7 +29,9 @@ internal static class CreateAdminCommand
         string password;
         if (Console.IsInputRedirected)
         {
-            password = Console.ReadLine() ?? string.Empty;
+            // Some shells (e.g. Windows PowerShell with UTF-8 output) put an invisible byte-order
+            // mark (U+FEFF) in front of piped text. Strip it, or it silently becomes part of the password.
+            password = (Console.ReadLine() ?? string.Empty).TrimStart('﻿').TrimEnd('\r', '\n');
         }
         else
         {

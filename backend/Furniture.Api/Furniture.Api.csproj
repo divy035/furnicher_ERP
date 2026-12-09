@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lets the test project test internal classes (such as GlobalExceptionHandler) directly. -->
+    <InternalsVisibleTo Include="Furniture.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Furniture.Application\Furniture.Application.csproj" />
     <ProjectReference Include="..\Furniture.Infrastructure\Furniture.Infrastructure.csproj" />
   </ItemGroup>

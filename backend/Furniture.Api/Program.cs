@@ -1,4 +1,5 @@
 using Furniture.Api.Extensions;
+using Furniture.Api.Middleware;
 using Furniture.Api.Services;
 using Furniture.Api.Setup;
 using Furniture.Application;
@@ -19,6 +20,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
+
+// Web server limits. A request body can be at most 1 MB (every request here is a small JSON form),
+// so nobody can tie up the server with a huge upload. The "Server: Kestrel" header is hidden too.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 1 * 1024 * 1024;
+    options.AddServerHeader = false;
+});
 
 builder.Services.AddApplication();                         // business layer: validators
 builder.Services.AddInfrastructure(builder.Configuration); // database + Identity layer
@@ -57,6 +66,8 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Developm
 // 2) PIPELINE: every HTTP request passes through these steps, in order.
 // ---------------------------------------------------------------------------
 
+// Protective headers (nosniff, no framing, no caching of /api data) on every response, errors included.
+app.UseMiddleware<SecurityHeadersMiddleware>();
 // Turns unhandled exceptions into safe responses (see Middleware/GlobalExceptionHandler.cs).
 app.UseExceptionHandler();
 // Gives empty 401/403/404 etc. responses a standard problem-details body.

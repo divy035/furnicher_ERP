@@ -15,4 +15,6 @@ internal sealed class HttpContextCurrentUser(IHttpContextAccessor httpContextAcc
         Context?.User.Identity?.IsAuthenticated == true ? Context.User.Identity.Name : null;
 
     public string? IpAddress => Context?.Connection.RemoteIpAddress?.ToString();
+
+    public bool IsAdmin => Context?.User.IsInRole(Application.Common.Roles.Admin) == true;
 }

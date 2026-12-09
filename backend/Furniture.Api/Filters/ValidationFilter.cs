@@ -46,6 +46,10 @@ internal sealed class ValidationFilter(IServiceProvider services, ProblemDetails
         await next();
     }
 
+    /// <summary>"Lines[0].UnitPrice" → "lines[0].unitPrice": every part of the path, not only the first.</summary>
     private static string ToCamelCase(string name) =>
-        string.IsNullOrEmpty(name) ? name : char.ToLowerInvariant(name[0]) + name[1..];
+        string.IsNullOrEmpty(name)
+            ? name
+            : string.Join('.', name.Split('.').Select(part =>
+                part.Length == 0 ? part : char.ToLowerInvariant(part[0]) + part[1..]));
 }

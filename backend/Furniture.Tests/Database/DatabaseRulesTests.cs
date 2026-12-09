@@ -68,7 +68,7 @@ public sealed class DatabaseRulesTests(ApiFactory factory)
             Assert.Equal("INR", settings.CurrencyCode);
             Assert.False(settings.AllowNegativeStock);
             Assert.False(settings.TaxEnabled);
-            Assert.Equal(3, await db.DocumentCounters.CountAsync());
+            Assert.Equal(4, await db.DocumentCounters.CountAsync()); // C-, INV-, RCPT-, ADJ-
         }
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
@@ -248,7 +248,9 @@ public sealed class DatabaseRulesTests(ApiFactory factory)
     [Fact]
     public async Task Quantities_keep_three_decimal_places()
     {
-        var item = new Item { Code = Unique("SKU-"), Name = "Laminate sheet", Unit = "sq ft", SellingPrice = 120m };
+        // This low-level test writes the movement directly (not through StockPoster), so it also sets
+        // CurrentStock to the same number - the test database then always keeps "stock = sum of movements".
+        var item = new Item { Code = Unique("SKU-"), Name = "Laminate sheet", Unit = "sq ft", SellingPrice = 120m, CurrentStock = 12.375m };
         await SaveAsync(item);
         await SaveAsync(new StockMovement
         {

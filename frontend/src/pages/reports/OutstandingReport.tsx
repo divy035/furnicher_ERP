@@ -1,0 +1,177 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import type { OutstandingReportResponse } from '../../api/types'
+import { BalanceAmount } from '../../components/BalanceAmount'
+import { CsvDownload } from '../../components/CsvDownload'
+import { LoadError, Loading } from '../../components/Feedback'
+import { SelectField, TextField } from '../../components/FormFields'
+import { Pagination } from '../../components/Pagination'
+import { useApiData } from '../../hooks/useApiData'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { readChoice, useListParams } from '../../hooks/useListParams'
+import { formatDate } from '../../lib/dates'
+import { formatMoney, parseDecimal } from '../../lib/money'
+
+const PAGE_SIZE = 25
+
+const TYPE_OPTIONS = [
+  { value: 'Due', label: 'Customers who owe us' },
+  { value: 'Advance', label: 'Customers who paid in advance' },
+  { value: 'All', label: 'Both' },
+]
+
+const SORTS = {
+  balance: { label: 'Balance: highest first', sortBy: 'Balance', sortDirection: 'Desc' },
+  'balance-low': { label: 'Balance: lowest first', sortBy: 'Balance', sortDirection: 'Asc' },
+  name: { label: 'Name (A to Z)', sortBy: 'Name', sortDirection: 'Asc' },
+  code: { label: 'Customer code', sortBy: 'Code', sortDirection: 'Asc' },
+  'oldest-payment': { label: 'Longest since a payment', sortBy: 'LastPayment', sortDirection: 'Asc' },
+} as const
+type SortKey = keyof typeof SORTS
+
+/**
+ * Who owes money (or has paid in advance), biggest first. The figures are the customers' real khata balances,
+ * worked out by the server. The summary counts every matching customer, not just this page.
+ */
+export function OutstandingReport() {
+  const { params, search, searchText, onSearchInput, change, page } = useListParams()
+  const type = readChoice(params.get('type'), TYPE_OPTIONS.map((o) => o.value), 'Due')
+  const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'balance')
+  const sortRule = SORTS[sort]
+
+  // The minimum amount is typed; the report follows after a short pause, and only for a valid amount.
+  const [minText, setMinText] = useState('')
+  const settledMinText = useDebouncedValue(minText, 400)
+  const minValid = minText.trim() === '' || parseDecimal(minText, 2) !== null
+  const minAmount = settledMinText.trim() !== '' && parseDecimal(settledMinText, 2) !== null ? settledMinText.trim() : ''
+
+  const filters = {
+    type,
+    ...(search ? { search } : {}),
+    ...(minAmount ? { minAmount } : {}),
+    sortBy: sortRule.sortBy,
+    sortDirection: sortRule.sortDirection,
+  }
+  const { data, error, loading, reload } = useApiData<OutstandingReportResponse>(
+    `/api/v1/reports/outstanding?${new URLSearchParams({ ...filters, page: String(page), pageSize: String(PAGE_SIZE) })}`,
+    { keepPreviousData: true },
+  )
+
+  function changeMinimum(text: string) {
+    setMinText(text)
+    if (params.has('page')) {
+      change({}) // a different filter starts again on page 1
+    }
+  }
+
+  const summary = data?.summary
+
+  return (
+    <section aria-labelledby="outstanding-heading">
+      <h2 id="outstanding-heading">Who owes (outstanding)</h2>
+
+      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <SelectField id="outstanding-type" label="Show" value={type} onChange={(value) => change({ type: value })} options={TYPE_OPTIONS} />
+        <TextField
+          id="outstanding-search"
+          label="Search customers"
+          value={searchText}
+          onChange={onSearchInput}
+          autoComplete="off"
+          maxLength={100}
+          hint="Name, phone number or customer code"
+        />
+        <TextField
+          id="outstanding-min"
+          label="Balance of at least (₹)"
+          inputMode="decimal"
+          autoComplete="off"
+          value={minText}
+          onChange={changeMinimum}
+          error={minValid ? undefined : 'Enter an amount like 5000 or 5000.50.'}
+        />
+        <SelectField
+          id="outstanding-sort"
+          label="Sort by"
+          value={sort}
+          onChange={(value) => change({ sort: value })}
+          options={(Object.keys(SORTS) as SortKey[]).map((key) => ({ value: key, label: SORTS[key].label }))}
+        />
+      </form>
+
+      {error && <LoadError error={error} onRetry={reload} what="the report" />}
+      {!error && !data && <Loading what="the report" />}
+
+      {summary && (
+        <dl className="balance-summary" aria-label="Outstanding summary">
+          <div>
+            <dt>Customers in this report</dt>
+            <dd>{summary.customerCount}</dd>
+          </div>
+          <div>
+            <dt>Total due from customers</dt>
+            <dd className="balance-due">{formatMoney(summary.totalDue)}</dd>
+          </div>
+          <div>
+            <dt>Advance held for customers</dt>
+            <dd className="balance-advance">{formatMoney(summary.totalAdvance)}</dd>
+          </div>
+          <div>
+            <dt>Net (due minus advance)</dt>
+            <dd>{formatMoney(summary.netBalance)}</dd>
+          </div>
+        </dl>
+      )}
+
+      {data && data.customers.totalCount === 0 && (
+        <div className="empty-state">
+          <p>No customers match this report.</p>
+        </div>
+      )}
+
+      {data && data.customers.totalCount > 0 && (
+        <div aria-busy={loading}>
+          <div className="table-wrap">
+            <table className="data-table card-table outstanding-table">
+              <caption className="sr-only">Customers and their balances</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Phone</th>
+                  <th scope="col" className="num">Balance</th>
+                  <th scope="col">Last sale</th>
+                  <th scope="col">Last payment</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.customers.items.map((row) => (
+                  <tr key={row.customerId}>
+                    <td data-label="Customer">
+                      <Link to={`/customers/${row.customerId}`}>{row.name}</Link> <span className="muted small">{row.code}</span>
+                      {!row.isActive && <span className="tag"> Inactive</span>}
+                    </td>
+                    <td data-label="Phone">{row.phone}</td>
+                    <td data-label="Balance" className="num">
+                      <BalanceAmount balance={row.balance} status={row.status} />
+                    </td>
+                    <td data-label="Last sale">{row.lastSaleDate ? formatDate(row.lastSaleDate) : '—'}</td>
+                    <td data-label="Last payment">{row.lastPaymentDate ? formatDate(row.lastPaymentDate) : 'No payment yet'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            label="Outstanding report pages"
+            page={data.customers.page}
+            totalPages={data.customers.totalPages}
+            onPage={(next) => change({ page: String(next) }, true)}
+            summary={`Showing ${(data.customers.page - 1) * data.customers.pageSize + 1}-${(data.customers.page - 1) * data.customers.pageSize + data.customers.items.length} of ${data.customers.totalCount}`}
+          />
+        </div>
+      )}
+
+      <CsvDownload path={`/api/v1/reports/outstanding.csv?${new URLSearchParams(filters)}`} label="Download CSV (all matching customers)" />
+    </section>
+  )
+}

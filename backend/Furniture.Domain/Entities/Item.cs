@@ -31,7 +31,14 @@ public class Item : Entity, ICreatedAudit, IUpdatedAudit
     public string Unit { get; set; } = "pcs";
 
     public decimal SellingPrice { get; set; }
+    /// <summary>What the business paid. Visible to Admins only (it reveals the profit margin).</summary>
     public decimal? CostPrice { get; set; }
+
+    /// <summary>
+    /// True for furniture that is counted in stock. False for a service (delivery, installation,
+    /// repair): it can be sold, but never has stock or stock movements. Fixed when the item is created.
+    /// </summary>
+    public bool TracksStock { get; set; } = true;
 
     /// <summary>
     /// Current stock. This is a running total that is ONLY changed together with a

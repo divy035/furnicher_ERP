@@ -3,13 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Api", "Furniture.Api\Furniture.Api.csproj", "{FCDDC847-0545-43F9-A951-AC728C61C3DE}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Domain", "Furniture.Domain\Furniture.Domain.csproj", "{E609497F-E07D-4836-B0BC-60E6FEEC93C6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Application", "Furniture.Application\Furniture.Application.csproj", "{C9223999-5E10-4716-A4CB-DB37CAE8E7B1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Infrastructure", "Furniture.Infrastructure\Furniture.Infrastructure.csproj", "{00EC99AC-89E5-48BD-8D20-E2B5420B2C44}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Api", "Furniture.Api\Furniture.Api.csproj", "{FCDDC847-0545-43F9-A951-AC728C61C3DE}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Furniture.Tests", "Furniture.Tests\Furniture.Tests.csproj", "{242FEA86-3BFD-4C03-BA58-82D7E0B8AE34}"
 EndProject

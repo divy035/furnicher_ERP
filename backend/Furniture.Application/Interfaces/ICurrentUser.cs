@@ -10,4 +10,7 @@ public interface ICurrentUser
     Guid? UserId { get; }
     string? UserName { get; }
     string? IpAddress { get; }
+
+    /// <summary>True if the logged-in user has the Admin role. Used where Staff see less (e.g. cost prices).</summary>
+    bool IsAdmin { get; }
 }

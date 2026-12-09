@@ -1,0 +1,165 @@
+import { Link } from 'react-router-dom'
+import type { PagedResult, SaleListItem } from '../../api/types'
+import { CustomerFilterNote } from '../../components/CustomerFilterNote'
+import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { LoadError, Loading } from '../../components/Feedback'
+import { SelectField, TextField } from '../../components/FormFields'
+import { Pagination } from '../../components/Pagination'
+import { useApiData } from '../../hooks/useApiData'
+import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
+import { formatDate, isRangeInvalid } from '../../lib/dates'
+import { formatMoney } from '../../lib/money'
+import { isGuid } from '../../lib/requestId'
+
+const PAGE_SIZE = 20
+
+const SORTS = {
+  newest: { label: 'Newest first', sortBy: 'InvoiceDate', sortDirection: 'Desc' },
+  oldest: { label: 'Oldest first', sortBy: 'InvoiceDate', sortDirection: 'Asc' },
+  'total-high': { label: 'Total: highest first', sortBy: 'Total', sortDirection: 'Desc' },
+  'total-low': { label: 'Total: lowest first', sortBy: 'Total', sortDirection: 'Asc' },
+  number: { label: 'Invoice number', sortBy: 'InvoiceNumber', sortDirection: 'Desc' },
+  customer: { label: 'Customer (A to Z)', sortBy: 'Customer', sortDirection: 'Asc' },
+} as const
+type SortKey = keyof typeof SORTS
+
+const STATUS_OPTIONS = [
+  { value: 'All', label: 'All invoices' },
+  { value: 'Active', label: 'Active invoices' },
+  { value: 'Cancelled', label: 'Cancelled invoices' },
+]
+
+/**
+ * Every invoice, newest first. Cancelled invoices stay in the list (with a "Cancelled" tag): an invoice is never
+ * deleted, so the history always adds up. Opened from a customer's page, it lists only that customer's invoices.
+ */
+export function SalesPage() {
+  const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
+  const status = readChoice(params.get('status'), STATUS_OPTIONS.map((o) => o.value), 'All')
+  const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'newest')
+  const from = readDate(params.get('from'))
+  const to = readDate(params.get('to'))
+  const customerParam = params.get('customerId') ?? ''
+  const customerId = isGuid(customerParam) ? customerParam : ''
+  const sortRule = SORTS[sort]
+  const rangeInvalid = isRangeInvalid(from, to)
+
+  const list = useApiData<PagedResult<SaleListItem>>(
+    rangeInvalid
+      ? null
+      : `/api/v1/sales?${new URLSearchParams({
+          ...(search ? { search } : {}),
+          ...(customerId ? { customerId } : {}),
+          ...(from ? { from } : {}),
+          ...(to ? { to } : {}),
+          status,
+          sortBy: sortRule.sortBy,
+          sortDirection: sortRule.sortDirection,
+          page: String(page),
+          pageSize: String(PAGE_SIZE),
+        })}`,
+    { keepPreviousData: true },
+  )
+
+  const filtered = search !== '' || status !== 'All' || from !== '' || to !== ''
+  const data = list.data
+
+  return (
+    <section aria-labelledby="sales-heading">
+      <div className="page-head">
+        <h1 id="sales-heading">Invoices</h1>
+      </div>
+
+      {customerId && <CustomerFilterNote customerId={customerId} what="invoices" onShowAll={() => change({ customerId: '' })} />}
+
+      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <TextField
+          id="sale-search"
+          label="Search invoices"
+          value={searchText}
+          onChange={onSearchInput}
+          autoComplete="off"
+          maxLength={100}
+          hint="Invoice number, or the customer's name, phone or code"
+        />
+        <SelectField id="sale-status" label="Show" value={status} onChange={(value) => change({ status: value })} options={STATUS_OPTIONS} />
+        <DateRangeFields idPrefix="sale" what="Invoice date" from={from} to={to} onFrom={(value) => change({ from: value })} onTo={(value) => change({ to: value })} />
+        <SelectField
+          id="sale-sort"
+          label="Sort by"
+          value={sort}
+          onChange={(value) => change({ sort: value })}
+          options={(Object.keys(SORTS) as SortKey[]).map((key) => ({ value: key, label: SORTS[key].label }))}
+        />
+      </form>
+
+      {rangeInvalid && <RangeProblem />}
+      {list.error && <LoadError error={list.error} onRetry={list.reload} what="invoices" />}
+      {!rangeInvalid && !list.error && !data && <Loading what="invoices" />}
+
+      {data && !rangeInvalid && data.totalCount === 0 && (
+        <div className="empty-state">
+          {filtered ? (
+            <>
+              <h2>No invoices match</h2>
+              <p>Nothing matches your search or filter.</p>
+              <button type="button" className="button button-outline" onClick={() => clearAll(['customerId'])}>
+                Clear search and filters
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>No invoices yet</h2>
+              <p>To make an invoice, open a customer and press “+ Add sale”.</p>
+              <Link to="/customers" className="button button-primary button-inline">
+                Go to customers
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
+      {data && !rangeInvalid && data.totalCount > 0 && (
+        <div aria-busy={list.loading}>
+          <div className="table-wrap">
+            <table className="data-table card-table sales-table">
+              <caption className="sr-only">Invoices</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Invoice</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col" className="num">Items</th>
+                  <th scope="col" className="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((sale) => (
+                  <tr key={sale.id}>
+                    <td data-label="Invoice">
+                      <Link to={`/sales/${sale.id}`}>{sale.invoiceNumber}</Link>
+                      {sale.status === 'Cancelled' && <span className="tag tag-warning"> Cancelled</span>}
+                    </td>
+                    <td data-label="Date">{formatDate(sale.invoiceDate)}</td>
+                    <td data-label="Customer">
+                      <Link to={`/customers/${sale.customerId}`}>{sale.customerName}</Link> <span className="muted small">{sale.customerCode}</span>
+                    </td>
+                    <td data-label="Items" className="num">{sale.lineCount}</td>
+                    <td data-label="Total" className="num">{formatMoney(sale.grandTotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            label="Invoices pages"
+            page={data.page}
+            totalPages={data.totalPages}
+            onPage={(next) => change({ page: String(next) }, true)}
+            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+          />
+        </div>
+      )}
+    </section>
+  )
+}

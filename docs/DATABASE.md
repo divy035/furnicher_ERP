@@ -58,12 +58,50 @@ All primary keys are GUIDs, created by the app in sequential order so indexes st
   - Balance > 0 → the customer owes the business (**due**).
   - Balance < 0 → the customer has paid in advance (**advance / credit**).
 - **Running balance order:** `EntryDate`, then `EntryNumber`.
+- **One implementation:** these rules live in `Furniture.Domain/Ledger/LedgerMath.cs`. Every screen and report uses them, and tests cover them.
+- **Totals (charged / received):** entries that were reversed are left out, and so are the reversal entries. A reversal is always for the full amount, so the pair cancels exactly, and `totalCharged − totalReceived = balance` still holds.
+- **Corrections:** an Admin adds an `Adjustment` (reference `ADJ-000001`, reason required), or reverses an opening balance or adjustment. The reversal is an equal, opposite entry with `ReversesEntryId` set and a reason. The unique index allows at most one reversal per entry. A sale is reversed with a `SaleCancellation` entry and a payment with a `PaymentReversal` entry (Phases 6–7).
+- **Advance payments:** when `BusinessSettings.AllowAdvancePayments` is on (the default), a receipt larger than the amount due leaves a negative balance, shown as "Advance". When it is off, receipts that would go below ₹0 are rejected.
 - **No stored balance:** the balance is never saved in a column, so nobody can edit it. It is always calculated from the ledger.
 - **No deletes:** the app refuses to hard-delete any business record. Customers and items are deactivated. Sales are cancelled. Payments are reversed. Ledger entries, stock movements and audit logs cannot be edited after they are saved. `AuditingSaveChangesInterceptor` enforces this, and tests cover it.
 - **Who and when:** `CreatedAtUtc`/`CreatedByUserId` and `UpdatedAtUtc`/`UpdatedByUserId` are filled in automatically on every save. The user id is null until login exists (Phase 2).
-- **Opening balance:** recorded as one `OpeningBalance` ledger entry: a debit for existing dues, or a credit for an existing advance. The workflow comes in Phase 3.
+- **Opening balance:** recorded as one `OpeningBalance` ledger entry: a debit for existing dues, or a credit for an existing advance. The reference is `OB-<customer code>`. It can be added when the customer is created, or later through `POST /customers/{id}/opening-balance`, once per customer. The service checks this, and so does the unique index. The date can't be in the future or after the customer's first ledger entry. It cannot be edited; Phase 4 adds adjustment entries for corrections.
+- **Customer codes:** `DocumentNumberGenerator` runs `UPDATE DocumentCounters SET NextNumber = NextNumber + 1 OUTPUT …` inside the same transaction as the insert. The counter row stays locked until commit, so concurrent saves wait their turn. A failed save rolls the number back, so there are no gaps.
+- **Phone numbers** are stored in one format (`9876543210`, `01123456789` or `+442079460958`), so search and duplicate checks work however the number was typed.
+
+- **Items and stock (Phase 5):**
+  - `Items.CurrentStock` is a stored copy kept in step with the stock movements. It is changed only by one atomic SQL statement (`UPDATE … SET CurrentStock = CurrentStock + @q … WHERE CurrentStock + @q >= 0`), so simultaneous changes cannot lose an update or go below zero. Tests check that `CurrentStock = SUM(StockMovements.Quantity)` after every kind of change.
+  - `Items.TracksStock` is `false` for services. The check constraint `CK_Items_Service_NoStock` stops a service from ever holding stock.
+  - `IX_Items_Code` (unique) gives item-code uniqueness. `IX_ItemCategories_Name` (unique) gives category-name uniqueness. Both are also pre-checked so the user gets a friendly 409.
+  - Movement types: `OpeningStock`, `StockIn`, `Adjustment` (Phase 5), `Sale`, `SaleCancellation` (Phase 6). Movements are never edited or deleted.
+  - Cost price is stored in `Items.CostPrice` and is only ever sent to Admins.
+
+- **Sales (Phase 6):**
+  - `SaleService` saves the invoice, its lines, one ledger debit, the stock movements and the audit record in one transaction. `Sales.GrandTotal` always equals the `Sale` ledger entry's `Debit`, and a test checks this.
+  - `UX_LedgerEntries_Sale_EntryType` allows one `Sale` entry and one `SaleCancellation` entry per invoice, so a charge or a cancellation cannot be posted twice.
+  - `IX_Sales_ClientRequestId` (unique, only where it is not null) stops a retried request from creating a second invoice.
+  - A cancellation is claimed with one conditional `UPDATE Sales … WHERE Status = 'Active'`, so only one of two simultaneous cancellations succeeds.
+  - Invoice numbers come from the `INV-` counter inside the same transaction, so a failed sale leaves no gap.
+  - Every sale stock movement points to its `SaleLineId`, and a cancellation puts back exactly what the sale took out.
+  - Any stock change bumps the item's `RowVersion`. If someone edits an item while a sale for it is saved, the edit gets 409 and must reload.
+
+- **Payments (Phase 7):**
+  - `PaymentService` saves the payment, one ledger credit and the audit record in one transaction. `Payments.Amount` always equals the `Payment` ledger entry's `Credit`.
+  - `UX_LedgerEntries_Payment_EntryType` allows one `Payment` entry and one `PaymentReversal` entry per payment, so a credit or a reversal cannot be posted twice.
+  - `IX_Payments_ClientRequestId` (unique, only where it is not null) stops a retried request from recording a second payment.
+  - The receipt number is taken first, which locks the `RCPT-` counter until the transaction ends. Payments are therefore recorded one at a time, which makes the advance-payment check (`LedgerPoster.EnsureReceiptAllowedAsync`) safe against two simultaneous receipts.
+  - A reversal is claimed with one conditional `UPDATE Payments … WHERE Status = 'Active'`, so only one of two simultaneous reversals succeeds.
+  - `CK_Payments_Amount_Positive` and `CK_Payments_Reversal_HasReason` still protect the data if application code has a bug.
+
+- **Reports (Phase 8):** no new tables. Reports read `Customers`, `LedgerEntries`, `Sales` and `Payments` directly.
+  - The outstanding balance is `Σ Debit − Σ Credit` over `LedgerEntries`, the same rule as the khata. Totals for the report are computed from the same query, so they cannot disagree with a customer's ledger.
+  - Sales and receipts are grouped by invoice date / payment date. Active and cancelled (or reversed) documents are summed separately.
+  - A CSV download is limited to 20,000 rows, and each download is written to `AuditLogs` (`Report.Exported`).
+- **Stock in the test database:** every test that changes stock goes through `StockPoster`, so `Items.CurrentStock` always equals the sum of that item's `StockMovements`. (One low-level rule test used to insert a movement directly; it now sets the stock to match.)
 
 ### Decisions to confirm with the business
+
+*Phase 6 was built using the defaults below (no tax, whole-khata payments, one continuous invoice series). Tell us if any of them should change.*
 
 1. **Payments apply to the customer's whole khata, not to specific invoices.** This is the Khatabook style, and it is what Phase 7 will build. Invoice-level "paid / partially paid" status would need payment allocation; tell us if you need it.
 2. **Tax/GST is off.** `SaleLines` has tax fields, but no tax rate is assumed. These need confirming before Phase 6.
@@ -103,11 +141,11 @@ Review the generated file before applying it. Never edit or delete a migration t
 | Data | Where | Environments |
 |---|---|---|
 | `BusinessSettings` row (Id 1, "My Furniture Business", INR) | Migration (`HasData`) | All. Required configuration. Rename it from Settings later. |
-| `DocumentCounters` (C-, INV-, RCPT-) | Migration (`HasData`) | All. Required configuration. |
+| `DocumentCounters` (C-, INV-, RCPT-, ADJ-) | Migration (`HasData`; ADJ- added by `AddLedgerAdjustmentCounter`) | All. Required configuration. |
 | Roles `Admin`, `Staff` | Migration (`HasData`, migration `AddAuthentication`) | All. Required configuration. |
 | First administrator | `create-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
 | 5 categories + 3 sample items (codes start with `DEV-`, zero stock) | `DevelopmentDataSeeder` at startup | **Development only**, and only when `Seed:DevelopmentData` is `true` in `appsettings.Development.json` |
 
 No customers, sales or payments are seeded. Those must go through the real workflows so the ledger stays correct.
 
-Backup and restore instructions are added in Phase 8.
+Backup and restore: see [BACKUP.md](BACKUP.md) (`backup-database.ps1` and `restore-database.ps1`).

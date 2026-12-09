@@ -489,6 +489,8 @@ appsettings.*.local.json
 appsettings.Production.json
 *.pfx
 *.bak
+# Database backups made by backup-database.ps1 contain all customer and money data
+backups/
 # Frontend (Phase 9+)
 node_modules/
 frontend/dist/

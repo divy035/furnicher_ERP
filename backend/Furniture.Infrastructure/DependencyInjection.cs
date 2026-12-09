@@ -3,6 +3,7 @@ using Furniture.Infrastructure.Auditing;
 using Furniture.Infrastructure.Data;
 using Furniture.Infrastructure.Data.Interceptors;
 using Furniture.Infrastructure.Identity;
+using Furniture.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -76,6 +77,19 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<IAuditLogger, AuditLogger>();
+
+        // Business workflows (Phase 3+).
+        services.AddScoped<DocumentNumberGenerator>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<LedgerPoster>();
+        services.AddScoped<ILedgerService, LedgerService>();
+        services.AddScoped<StockPoster>();
+        services.AddScoped<IItemService, ItemService>();
+        services.AddScoped<IItemCategoryService, ItemCategoryService>();
+        services.AddScoped<IStockService, StockService>();
+        services.AddScoped<ISaleService, SaleService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IReportService, ReportService>();
 
         return services;
     }

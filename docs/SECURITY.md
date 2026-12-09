@@ -5,20 +5,20 @@ This document tracks how each security requirement in the implementation plan is
 | # | Requirement | Status |
 |---|---|---|
 | 1 | Identity password hashing | **Done (Phase 2):** ASP.NET Core Identity v3 hashes (PBKDF2-HMAC-SHA512 with a random salt). A test checks the stored hash. |
-| 2 | Server-side validation | **Done for auth/users (Phase 2):** FluentValidation runs on every request body, and Identity password rules apply on top. Phases 3–8 add more validators. |
-| 3 | Every business endpoint requires authentication/authorization | **Done (Phase 2):** a fallback policy requires a logged-in Admin or Staff user on every endpoint unless it is explicitly marked anonymous. A test checks that only health, login, refresh and logout are anonymous. |
+| 2 | Server-side validation | **Done (Phases 2–8):** FluentValidation runs on every request body and query (customers, items, sales, payments, reports, users). Identity password rules apply on top. Request bodies are limited to 1 MB. |
+| 3 | Every business endpoint requires authentication/authorization | **Done and re-checked (Phase 8):** a fallback policy requires a logged-in Admin or Staff user on every endpoint unless it is explicitly marked anonymous. An automated review test lists **every endpoint in the app** and checks: only health, login, refresh and logout are anonymous; every other endpoint returns 401 without a token; Admin-only endpoints return 403 for Staff. New endpoints are covered automatically. |
 | 4 | Public registration disabled; secure first-admin setup | **Done (Phase 2):** there is no registration endpoint. The first Admin is created with the `create-admin` command, which refuses to run if an Admin already exists. |
 | 5 | Admin / Staff roles enforced on the backend | **Done (Phase 2):** `AdminOnly` and `StaffOrAdmin` policies. User management is Admin-only, and tests check that Staff gets 403. |
 | 6 | HTTPS outside development | **Done (Phase 0):** HTTPS redirection and HSTS outside Development |
 | 7 | Secrets out of source control | **Done:** the JWT signing key is in user-secrets (dev) or an environment variable (prod). The app refuses to start without a valid key. |
-| 8 | CORS restricted to the real frontend origin | Phase 9 |
-| 9 | Rate limiting on login/sensitive endpoints | **Done (Phase 2):** login is limited to 10 per minute per IP; refresh, logout, change-password, user creation and password reset to 30 per minute per IP. 5 wrong passwords lock an account for 15 minutes. |
-| 10 | Safe error responses | **Done (Phase 0/2):** problem-details responses with a trace id and no internals. Login failures return the same message for every reason. |
-| 11 | Audit logs (never logging secrets) | **Done for auth/users (Phase 2):** login success, failure, block and lockout; logout; token reuse; password change and reset; user created, updated, role changed, deactivated and activated. A test checks that no password or token appears in logs or audit records. Phases 3–7 add business events. |
+| 8 | CORS restricted to the real frontend origin | **Not needed by design (Phase 9):** the frontend and the API are one site. In development the Vite server forwards `/api` to the API, and in production one web server must do the same (Phase 12). Because the refresh cookie is `SameSite=Strict`, a different origin would not work anyway. So CORS stays **off**: the API sends no CORS headers and browsers on other sites cannot read its responses. |
+| 9 | Rate limiting on login/sensitive endpoints | **Done (Phase 2, extended in Phase 8):** login is limited to 10 per minute per IP; refresh, logout, change-password, user creation, password reset and the **CSV report downloads** to 30 per minute per IP. 5 wrong passwords lock an account for 15 minutes. |
+| 10 | Safe error responses | **Done and hardened (Phase 8):** every error is `application/problem+json` with a trace id and no internals (no stack trace, SQL, connection string or file path). Bad JSON, wrong content type, unknown route, wrong method and a body over 1 MB give a clean 400, 415, 404, 405 or 413, never a 500. Login failures return the same message for every reason. |
+| 11 | Audit logs (never logging secrets) | **Done (Phases 2–8):** login success, failure, block and lockout; logout; token reuse; password change and reset; user changes; customer, item, stock, invoice and payment events (including cancellations and reversals); **CSV report downloads**. A test checks that no password or token appears in logs or audit records. |
 | 12 | Parameterized database access via EF Core | **Done (Phase 1):** all data access goes through EF Core; no SQL is built from user input |
 | 13 | Secure cookie settings / CSRF protection | **Done (Phase 2):** refresh cookie is `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`. Refresh and logout also require the header `X-CSRF: 1`. |
-| 14 | Backup and restore instructions | Phase 8 |
-| 15 | Data retention / access / backup responsibilities | Phase 8 / 12 |
+| 14 | Backup and restore instructions | **Done (Phase 8):** `backup-database.ps1` and `restore-database.ps1`, with instructions in [BACKUP.md](BACKUP.md). The backup is checksummed and verified; restore defaults to a separate copy and never overwrites the live database unless `-ReplaceExisting` is given. Tested on this machine (every table identical after restore). |
+| 15 | Data retention / access / backup responsibilities | **Documented (Phase 8)** in [BACKUP.md](BACKUP.md) (who backs up, who checks a restore, who protects the files). Automatic scheduled and encrypted off-site backups: Phase 12. |
 
 ## How login works (Phase 2)
 
@@ -64,7 +64,62 @@ The password is typed at a hidden prompt. It is never passed as a command-line a
 - Hard deletes of business records and edits to ledger, stock and audit history are blocked by `AuditingSaveChangesInterceptor`. A database administrator running SQL directly can still bypass this; production database permissions are covered in Phase 12.
 - Users are referenced by every record they create, so user accounts can only be deactivated, never deleted.
 
+## Phase 8: API hardening
+
+**Security headers** (added to every response, tested):
+
+| Header | Value | Why |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | The browser must not guess a different file type |
+| `X-Frame-Options` | `DENY` | The API cannot be shown inside a frame (clickjacking) |
+| `Referrer-Policy` | `no-referrer` | URLs are not leaked to other sites |
+| `Content-Security-Policy` (API paths) | `default-src 'none'; frame-ancestors 'none'` | An API response can never run a script, even if someone opens it in a browser |
+| `Cache-Control` (API paths) | `no-store` | Customer and money data is not kept in the browser or proxy cache |
+| `Server` | removed | Does not announce the web server |
+
+The Swagger page (Development only) only gets the first three, because it needs its own scripts and styles.
+
+**Limits:** a request body can be at most 1 MB (413 above that). Report date ranges are at most about 10 years. CSV downloads are limited to 20,000 rows.
+
+**Reports and CSV downloads**
+
+- Reports are read-only and use the same data as the khata, so they cannot show a different number from a customer's ledger.
+- JSON reports are for Staff and Admin. **CSV downloads are Admin only**, rate-limited, and each one is written to the audit log (who, which report, which filters, how many rows).
+- **Spreadsheet formula injection is blocked.** A customer name or note such as `=HYPERLINK(...)` would run as a formula when someone opens the CSV in Excel. Any text cell that starts with `=`, `+`, `-` or `@` (also after spaces or tabs) gets a leading `'`, so Excel shows it as text. Cells with commas, quotes or line breaks are quoted properly.
+
+**What the hardening tests check** (`Furniture.Tests/Hardening`): the endpoint authorization review above; garbage, tampered, expired, wrongly signed, wrong-issuer, wrong-audience, outdated-security-stamp and unsigned (`alg: none`) tokens all give 401, while a correctly built control token is accepted (so those refusals are for the right reason); security headers are present; error bodies leak nothing; hostile search text (`' OR 1=1 --`, `<script>`, very long text) is handled safely; a too-long field gives a 400 validation error.
+
+**Known limits (honest list)**
+
+- A database administrator can still change data with SQL directly; production database permissions are Phase 12.
+- Backups are manual and not encrypted yet (Phase 12).
+- CORS is not configured, because the frontend will use a same-origin proxy (Phase 9). If it is ever served from another origin, CORS must be added deliberately for that one origin.
+- No automatic scan of NuGet/npm packages for known vulnerabilities yet (Phase 12: `dotnet list package --vulnerable`, `npm audit`).
+
+## Phase 9: frontend security
+
+Checked in a real Microsoft Edge browser against the real API (see the Phase 9 notes in IMPLEMENTATION_PLAN.md):
+
+- **Where the login lives:** the short-lived access token is a JavaScript variable only. Nothing is written to `localStorage` or `sessionStorage` (checked in the browser and by unit tests). The refresh cookie is `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth` (read back from the browser's cookie jar), and JavaScript cannot see it.
+- **One refresh at a time.** The server revokes every session when an old refresh token is used twice. The client shares one refresh between all callers and takes a cross-tab lock (Web Locks). Verified: React's development double-render sends one refresh, and two tabs opened at the same instant both stay logged in.
+- **Open redirect blocked.** After login the app only returns to a path inside itself. `//host`, `/\host`, `https://…`, `javascript:` and control characters fall back to Customers / Khata (unit tests).
+- **No secrets in the browser code.** The only setting is the public `VITE_API_BASE_URL` (empty by default). The production build was searched for the real JWT signing key, connection strings, the proxy address and test passwords: none found.
+- **The API is still the guard.** Protected routes only decide what the screen shows. Every request is checked by the API, and Admin/Staff roles are enforced there.
+- **Safe error text.** Screens show the API's own message for known errors and a friendly fixed message otherwise. Raw server text such as an HTML error page or a stack trace is never displayed.
+- **Dependencies:** `npm audit` reported 0 vulnerabilities at install time.
+
+## Phase 11: items, invoices, receipts and reports screens
+
+Checked in a real Microsoft Edge browser against the real API and a throwaway database (see the Phase 11 notes in IMPLEMENTATION_PLAN.md):
+
+- **Hiding a button is not security.** Staff and Admin get the same menu; Admin-only buttons (cost price, Adjust stock, Deactivate, Cancel invoice, Reverse payment, Add adjustment, Reverse this entry, CSV download) are simply not shown to Staff. The server is the guard: with a real Staff token the API answered **403** to cancel, payment reverse, ledger adjustment, CSV download, stock adjustment, an item with a cost price, and item deactivation, and nothing changed afterwards. The server never sends a cost price to Staff (`null`).
+- **CSV downloads use the login token, not the address.** A normal link cannot carry the `Authorization` header and the token must never be put in a URL (it would end up in logs and history), so the browser fetches the file with the token (`apiDownload`) and then saves it. A refused download (not Admin, too many rows, too many requests) shows the server's message.
+- **Reasons are required and kept.** Cancelling an invoice, reversing a payment or a khata entry, adjusting stock and adding a ledger adjustment all need a reason of at least 5 characters; the server checks it too.
+- **Cancelled client requests are not server errors.** When a browser leaves a page while a request is still running, SQL Server reports "Operation cancelled by user". `GlobalExceptionHandler` now recognises this (only when the client really disconnected, and only for cancellation/database exceptions), answers `499` and logs one `Information` line instead of an `Error` with a stack trace. Any other exception is still a logged `500`. The framework's own duplicate "unhandled exception" line (`Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware`) is switched off in `appsettings.json`, because our handler already logs every real error once, with the trace id. Entity Framework still writes its own `Database.Connection` error line for a cancelled query; that line is harmless and left as it is.
+- **Rate limit and page reloads.** Every full page load (or reload) makes one session refresh call, and refresh shares the "sensitive" limit (30 calls a minute per IP address) with reports, CSV downloads, logout and user management. If that limit is used up, a reload shows the login page until the minute is over (the refresh cookie stays valid, so a reload a minute later works; logging in again also works). Normal use is far below the limit; people sharing one address (a shop router, or a reverse proxy without forwarded-headers configuration) add up, which is one more reason for the forwarded-headers item below.
+
+**Still to do for production (Phase 12):** the web server that hosts the built files must send the same protective headers as the API plus a Content-Security-Policy that allows the app's own scripts and styles (for example `default-src 'self'`), must forward `/api` to the API on the same domain, and must use HTTPS (the refresh cookie is `Secure`).
+
 ## Open items for later phases
 
-- Phase 9: CORS for the frontend origin (if it is not same-origin), and the frontend refresh flow (one refresh at a time).
 - Phase 12: forwarded-headers configuration behind a reverse proxy (so rate limiting sees the real client IP), production secrets, restricted `AllowedHosts`, and a cleanup job for expired refresh tokens.

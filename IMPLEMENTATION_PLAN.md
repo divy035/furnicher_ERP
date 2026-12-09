@@ -445,6 +445,39 @@ Tasks:
 - Deactivated customers remain in historical transactions.
 - Opening balance appears in the ledger and is auditable.
 
+**Phase 3 completion notes (2026-12-02)**
+
+- Endpoints under `/api/v1/customers`: list/search/filter/sort/page, get, create, update,
+  opening balance, deactivate, activate. There is no delete endpoint (DELETE returns 405).
+- Permissions: Staff and Admin can list, view, create, edit and record an opening balance.
+  **Admin only** can deactivate or activate.
+- Customer code `C-00001` comes from `DocumentNumberGenerator`: a single `UPDATE … OUTPUT` on
+  `DocumentCounters` inside the save transaction. Tested with 25 concurrent requests: all codes
+  unique, consecutive, no gaps. The generator is reusable for invoices and receipts in Phases 6–7.
+- Validation: name 2–200 characters with at least one letter; phone normalised to one stored
+  format (Indian mobile, landline with STD code, or `+` international); valid email; address
+  ≤ 500 and notes ≤ 1000 characters; control characters rejected. A duplicate phone returns 409
+  naming the existing customer, unless `allowDuplicatePhone` is true.
+- Opening balance: one dated `OpeningBalance` ledger entry (debit = Due, credit = Advance) with
+  reference `OB-<code>`. Allowed on create or later, at most once (service check plus the
+  existing unique index, tested with concurrent requests). Amount > 0, at most 2 decimals,
+  ≤ ₹99,99,99,999.99. The date can't be in the future (IST) or after the customer's first
+  ledger entry.
+- Edits use optimistic concurrency (`rowVersion`): a stale edit returns 409 instead of
+  overwriting someone else's change.
+- Deactivation needs a balance of ₹0, so dues can't be hidden. Deactivated customers keep all
+  ledger history and appear under `status=Inactive`.
+- Audit: `Customer.Created`, `Customer.Updated` (lists the changed fields),
+  `Customer.OpeningBalanceRecorded`, `Customer.Deactivated` and `Customer.Activated`, each saved
+  in the same transaction as the change.
+- API-wide changes: enums are sent as text (`"Due"`, `"Advance"`). The implicit MVC
+  "required" rule is switched off so FluentValidation is the single source of field errors,
+  with camelCase keys.
+- No schema change and no migration (`has-pending-model-changes`: none).
+- Totals in Phase 3 are plain sums: totalCharged = Σ debit, totalReceived = Σ credit. Phase 4
+  refines how reversals are labelled. The balance itself is already final.
+- Tests: 143/143 passing (68 new).
+
 ### Phase 4 — Ledger engine
 
 **Goal:** Implement and test the core customer khata calculations.
@@ -467,6 +500,40 @@ Tasks:
 - Reversals restore the correct balance.
 - Automated tests cover edge cases and rounding.
 
+**Phase 4 completion notes (2026-12-08)**
+
+- The ledger rules live in one place, `Furniture.Domain/Ledger/LedgerMath.cs`:
+  - Signed amount = Debit − Credit. Balance = Σ signed. Order is EntryDate, then EntryNumber.
+  - Totals leave out reversed entries and their reversals. They cancel exactly, because a
+    reversal is always for the full amount. So totalCharged − totalReceived still equals the
+    balance.
+  - The customer list (SQL), customer details, khata and balance endpoints all use this same
+    rule. A test checks that they agree.
+- Endpoints:
+  - `GET /customers/{id}/ledger` (Staff/Admin): entries with running balance. Filters: `from`,
+    `to`, `types`; paging. It also returns broughtForward, period debit/credit totals, the
+    closing balance and the whole-account summary. When a type filter hides rows, the running
+    balance stays the true balance.
+  - `GET /customers/{id}/balance?asOf=` (Staff/Admin).
+  - `POST /customers/{id}/ledger/adjustments` (**Admin**): `IncreaseDue` / `DecreaseDue`,
+    mandatory reason, reference `ADJ-000001`.
+  - `POST /customers/{id}/ledger/{entryId}/reverse` (**Admin**): mandatory reason. Adds an equal,
+    opposite entry and leaves the original untouched. Only opening balances and adjustments can
+    be reversed here; sales and payments get reversed through their own workflows (Phases 6–7).
+    A reversal can't be reversed, can't be dated before the original, and happens only once.
+    A concurrency test checks that last rule, which the unique index also enforces.
+- Inactive customers' ledgers can't be changed. Ledger entries have no PUT or DELETE endpoint,
+  and the database interceptor still blocks edits.
+- Advance policy: `LedgerPoster.EnsureReceiptAllowedAsync` enforces
+  `BusinessSettings.AllowAdvancePayments` (on by default). Phase 7 payments will call it.
+  A receipt larger than the amount due shows as a negative balance with status `Advance`.
+- Migration `AddLedgerAdjustmentCounter` adds the `ADJ-` counter row. It is applied to the dev
+  database.
+- Customer details now show `openingBalance.isReversed`. Correcting a wrong opening balance
+  means either reversing it or adding an adjustment.
+- Tests: 188/188 passing (45 new: ledger maths, ordering, decimal precision, filters, paging,
+  adjustments, reversals, policy, permissions, immutability).
+
 ### Phase 5 — Furniture items and stock
 
 **Goal:** Implement product/item management.
@@ -484,6 +551,35 @@ Tasks:
 - Duplicate item codes are rejected.
 - Invalid/negative quantities are rejected according to configured policy.
 - Stock changes have traceable movement records.
+
+**Phase 5 completion notes (2026-12-08)**
+
+- Endpoints: `/api/v1/items` (list with search/filter/sort/paging, get, create, edit, deactivate,
+  activate, stock receive, stock adjust, stock movements) and `/api/v1/item-categories`. See
+  `docs/API.md`.
+- Item code (SKU) is cleaned up (trimmed, capitals, spaces become `-`), must be unique (a
+  friendly 409, plus the unique index `IX_Items_Code` for simultaneous requests), and can't be
+  changed later.
+- Stock is never typed into an item. It changes only through stock movements, all in one
+  transaction with an audit record:
+  - `OpeningStock` is created with the item.
+  - `StockIn` is a receive, open to Staff or Admin.
+  - `Adjustment` is Admin only, with a mandatory reason.
+  - `StockPoster` applies each change as one atomic `UPDATE … WHERE CurrentStock + @q >= 0`, so
+    stock can't go below zero (unless `AllowNegativeStock` is on) even with simultaneous
+    requests. Tests check that `CurrentStock = SUM(movements)`.
+- New column `Items.TracksStock` (false for services such as delivery) plus the check constraint
+  `CK_Items_Service_NoStock`. Migration `AddItemTracksStock` is applied to the dev database. The
+  3 existing sample items are marked as stock items.
+- Cost price is Admin only. It is hidden (null) for Staff, and Staff trying to set it get 403.
+  This needed `ICurrentUser.IsAdmin` and a `ForbiddenException` (403).
+- Items and categories are never deleted, only deactivated (Admin). Edits use `rowVersion`
+  (409 on conflict).
+- Quantities keep 3 decimals (for example 12.375 sq ft). Prices keep 2.
+- Tests: 289/289 passing (101 new: item rules, items/categories API, stock API, concurrency).
+  Also fixed a flaky customer test: its search token could contain 3 or more digits, which the
+  search treats as a phone number.
+- Not done yet, by design: selling stock (Phase 6 adds `Sale` and `SaleCancellation` movements).
 
 ### Phase 6 — Sales and invoices
 
@@ -506,6 +602,39 @@ Tasks:
 - Duplicate/retried requests do not create duplicate invoices or ledger entries.
 - Totals are calculated and validated by the backend.
 
+**Phase 6 completion notes (2026-12-08)**
+
+- Endpoints: `GET /sales`, `GET /sales/{id}`, `POST /sales` (Staff or Admin) and
+  `POST /sales/{id}/cancel` (Admin). There is no PUT or DELETE. See `docs/API.md`.
+- Business defaults used, because they were not answered: no tax (`TaxTotal = 0`), payments go to the
+  whole khata (Phase 7), one continuous `INV-000001` series. Change these before Phase 7 if needed.
+- `Furniture.Domain/Sales/SaleMath.cs` holds the invoice maths: the line amount is
+  `round(quantity × unitPrice)`, the line total is that minus the discount, and the invoice total is
+  the sum of the line totals. The server ignores any total sent by the client.
+- `SaleService.CreateAsync` saves the invoice, its lines, one `Sale` ledger debit, one `Sale` stock
+  movement per stock item and the audit record in ONE transaction. Services (`TracksStock = false`)
+  are charged but have no stock movement. Any failure, for example not enough stock on the last line,
+  leaves nothing behind, and the invoice number goes back to the counter.
+- Retries: `clientRequestId` (optional GUID) plus the unique index `IX_Sales_ClientRequestId`. A
+  repeated or simultaneous request returns the original invoice (200), and reusing an id for a
+  different invoice returns 409.
+- Stock is locked in item-id order, so two invoices touching the same items cannot deadlock. The
+  invoice counter also makes simultaneous creations take turns.
+- Cancel (Admin, reason required): one conditional `UPDATE … WHERE Status = 'Active'` claims the
+  cancellation, so only one of two simultaneous cancels wins (the other gets 409). Then it adds a
+  `SaleCancellation` ledger credit through `LedgerPoster.CreateReversal` and puts back exactly the
+  stock the sale took, using `SaleCancellation` movements. Nothing is deleted. A customer must be
+  active to create or cancel an invoice.
+- Prices can be changed per line and discounts are a rupee amount per line. Both are open to
+  Staff, and the audit log records any price that differs from the list price.
+- Validation error keys for nested fields are now camelCase on every part of the path
+  (`lines[0].unitPrice`); `ValidationFilter` used to lowercase only the first letter.
+- Known behaviour: a sale changes an item's stock, which changes its `rowVersion`. An item edit made
+  from a form opened before the sale gets 409 and needs a reload.
+- No migration was needed: the schema from Phase 1 already had the sale tables and indexes.
+- Tests: 341/341 passing (52 new: invoice maths, totals, rounding, stock and ledger effects,
+  rollback, retries, concurrency, cancel, permissions, listing). Run twice with the same result.
+
 ### Phase 7 — Payments and receipts
 
 **Goal:** Record customer payments.
@@ -525,6 +654,37 @@ Tasks:
 - Partial payments work.
 - Reversed payments restore the correct due amount.
 - Payment history is retained.
+
+**Phase 7 completion notes (2026-12-08)**
+
+- Endpoints: `GET /payments`, `GET /payments/{id}`, `POST /payments` (Staff or Admin) and
+  `POST /payments/{id}/reverse` (Admin). There is no PUT or DELETE. See `docs/API.md`.
+- A payment is applied to the customer's whole khata (the default chosen for Phase 6 and 7). Part
+  payments work: the amount is whatever was received.
+- `PaymentService.CreateAsync` saves the payment, one `Payment` ledger credit and the audit record in
+  ONE transaction. Receipt numbers (`RCPT-000001`) come from the same transaction, so a failed save
+  leaves no gap.
+- Fields: amount (above ₹0, at most 2 decimals, at most ₹99,99,99,999.99), mode (Cash, BankTransfer,
+  Upi, Cheque, Card, Other), date (default today, not in the future), reference (needed for Cheque) and
+  notes. The receipt response includes the customer's balance right now.
+- Advance policy: `LedgerPoster.EnsureReceiptAllowedAsync`, written in Phase 4, is now used. When "Allow
+  advance payments" is off, a payment above the amount due is rejected. The receipt number is taken
+  first, which locks the counter, so two simultaneous payments cannot together overpay. A test checks
+  this.
+- Retries: `clientRequestId` plus the unique index `IX_Payments_ClientRequestId`. A repeated or
+  simultaneous request returns the original payment (200). Reusing an id for a different payment
+  returns 409.
+- Reverse (Admin, reason required): one conditional `UPDATE … WHERE Status = 'Active'` claims the
+  reversal, so only one of two simultaneous reversals wins. Then it adds a `PaymentReversal` ledger
+  debit through `LedgerPoster.CreateReversal`. The payment stays in the list as `Reversed`, with the
+  reason, who and when. A customer must be active to record or reverse a payment.
+- Added a Swagger check to the tests: the OpenAPI document must list customers, items, categories,
+  sales and payments. I also started the real API in Development against the dev database, and
+  `/api/v1/health` and `/swagger/v1/swagger.json` returned 200 with no errors in the log.
+- No migration was needed: the schema from Phase 1 already had the payment tables and indexes.
+- Tests: 384/384 passing (43 new for payments, plus the Swagger check). Run twice with the same
+  result. `dotnet ef migrations has-pending-model-changes` reports none. Debug and Release builds have
+  0 warnings and 0 errors.
 
 ### Phase 8 — Reports and API hardening
 
@@ -548,6 +708,51 @@ Tasks:
 - No endpoint exposes another business's data if multi-business support is added.
 - Backup/restore procedure is documented and tested on a development database.
 
+**Phase 8 completion notes (2026-12-08)**
+
+- **Reports** (`/api/v1/reports`, see `docs/API.md`): `outstanding` (who owes, advances, totals for all
+  matching customers), `sales` and `receipts` (per day or month, with cancelled/reversed documents
+  counted separately, plus a split by payment mode). JSON reports: Staff or Admin.
+- **CSV downloads** (`outstanding.csv`, `sales.csv`, `receipts.csv`): **Admin only**, rate-limited,
+  capped at 20,000 rows, written to the audit log (`Report.Exported`), UTF-8 with BOM so Excel shows ₹
+  and Hindi names correctly. Spreadsheet formula injection is blocked (`CsvWriter`).
+- **Reports match the ledger:** tests create customers, invoices, payments, a cancellation and a
+  reversal, then check that the report totals equal the customer ledger balances exactly.
+- **Hardening:** security headers on every response (`SecurityHeadersMiddleware`), `Server` header
+  removed, 1 MB request-body limit, every error is `application/problem+json`
+  (`ProblemContentTypeFilter`). Bugs found and fixed while testing: a body over 1 MB returned
+  **500** instead of **413** (`GlobalExceptionHandler` now maps Kestrel's `BadHttpRequestException`);
+  validation error content type was `application/json`; nested validation keys were not camelCase.
+- **Authorization review:** an automated test walks **every endpoint in the app** (not a hand-written
+  list): only health, login, refresh and logout are anonymous; every other endpoint gives 401 without
+  a token; Admin-only endpoints give 403 for Staff and all others let Staff in. A new endpoint is
+  covered automatically. Token attacks tested: garbage, tampered, expired, wrong key, wrong
+  issuer/audience, outdated security stamp and `alg: none`, plus a control token that must be accepted.
+- **Full customer → sale → payment → report flow** test (`ReportApiTests`): a customer with an opening
+  due gets an invoice (with a discount) and two part payments (bank transfer and cash); the khata, the
+  outstanding report, the sales report, the receipts report and the item's stock all agree. Cancelled
+  invoices and reversed payments are covered by the sales and receipts report tests.
+- **Backup / restore:** `backup-database.ps1` (`BACKUP … WITH CHECKSUM`, then `RESTORE VERIFYONLY`) and
+  `restore-database.ps1` (restores into a NEW `_Restored` database by default; replacing needs
+  `-ReplaceExisting`; names are validated). Run on the dev database and on the test database (many
+  invoices, payments and reversals): every table had identical row counts and checksums after restore,
+  and the ledger balance sum was equal. Refusal of an existing name and of an invalid name was also
+  tested. Copies were dropped afterwards. See `docs/BACKUP.md`.
+- One investigation: the restore check showed 1 item whose `CurrentStock` differed from its movements in
+  the **test** database. Cause: a low-level database test inserted a movement directly instead of using
+  `StockPoster`. Not an application bug (dev database had 0 differences). The test now sets the stock to
+  match, and after a full run 0 of 95 items differ.
+- Assumptions used (tell us if any should change): JSON reports are visible to Staff; CSV is Admin only;
+  days without activity are not listed; the export cap is 20,000 rows; report date ranges are at most
+  about 10 years; "No endpoint exposes another business's data" does not apply because the system is
+  single-business.
+- Not done on purpose (Phase 12): automatic scheduled and encrypted backups, package vulnerability
+  scan, production database permissions.
+- No migration was needed. `dotnet ef migrations has-pending-model-changes` reports none.
+- Tests: 469/469 passing (85 new for Phase 8), run twice with the same result. Debug and Release builds
+  have 0 warnings and 0 errors. The real API was started with Kestrel: security headers present, no
+  `Server` header, 2 MB body → 413 `application/problem+json`, anonymous `/customers` → 401.
+
 ### Phase 9 — Frontend foundation (start only after backend approval)
 
 **Goal:** Create the React app and connect authentication.
@@ -567,6 +772,48 @@ Tasks:
 - Login uses the real backend.
 - Protected pages redirect unauthenticated users.
 - No secrets are embedded in frontend environment variables.
+
+**Phase 9 completion notes (2026-12-08)**
+
+- **Created `frontend/`** (React 19, TypeScript 7 strict, Vite 8, React Router 7, Vitest, oxlint; 105
+  packages, `npm audit`: 0 vulnerabilities). See `frontend/README.md` for commands, the folder map and
+  how login works.
+- **Screens:** login page, protected app frame (top bar, navigation, user name and role, Log out),
+  Customers / Khata **placeholder** (it calls the real API once to show "Connected. The server has N
+  customers"; the real list is Phase 10), and a "Page not found" page. **No dashboard.** `/` opens
+  Customers / Khata. Unknown URLs go to the login page when logged out (same as the API's 401 for unknown
+  URLs). Responsive, 44px touch targets, labelled fields, visible keyboard focus.
+- **Auth client:** the access token lives in memory only; the refresh cookie is HttpOnly. The page restores
+  the session silently on open and on reload. A 401 triggers ONE shared refresh (also across tabs via Web
+  Locks), then one retry; if that fails the user goes back to the login page. Network or 429/5xx problems
+  during a refresh do NOT log the user out. The post-login "go back" target is restricted to in-app paths.
+- **Dev setup:** Vite proxies `/api` to `https://localhost:7080` (override with `API_PROXY_TARGET`), so the
+  app and API are one site for the `SameSite=Strict` cookie and **no CORS is needed** (the API still has
+  none). `.env.example` documents the single public setting; `.env*` files are git-ignored.
+- **Tests:** 68 frontend tests in 4 files, all passing (API client, auth API, redirect safety, and the whole
+  app inside React StrictMode against a fake server: redirects, login errors, double-click, logout, session
+  expiry). Mutation check: I deliberately broke five things (shared refresh, redirect check,
+  protected route, token saved in localStorage, missing X-CSRF) and each made tests fail, then I restored
+  them. `npm run typecheck`, `npm run lint` and `npm run build` pass.
+- **Real browser check (Microsoft Edge, real API, throwaway database; 28 checks, scripted):** unauthenticated
+  `/customers` redirects to `/login`; wrong password shows the server message and clears the password;
+  keyboard-only login works; real data is returned; nothing in localStorage/sessionStorage; refresh cookie
+  verified as HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth and unreadable from JavaScript; reload
+  keeps the session with exactly one refresh; a simulated expired token is repaired by refresh + retry;
+  **two tabs opened at the same moment both stay logged in**; unknown URL; phone width (375px) has no
+  sideways scroll; logout clears the cookie and `/customers` is protected again; no unexpected console
+  errors. Run against the dev server (28/28) and the production build via `vite preview` (28/28 in 5 runs).
+  **One production-build run failed once** (a 30-second wait for the "Page not found" heading
+  timed out); it did not reproduce in the 5 runs after it, and the audit log and proxy logs showed nothing
+  (no token-reuse, no proxy error), so the cause is unknown (a cold start of the freshly started preview
+  server is the most likely). Treat it as an open observation, not a proven fix.
+- **No secrets in the browser code:** the production build was searched for the real JWT signing key,
+  connection strings, proxy addresses and test passwords: none present.
+- **Not verified:** Firefox and Safari (Edge and Chrome share an engine; Safari is known not to store a
+  `Secure` cookie on plain `http://localhost`). The browser script is not in the repo (Phase 12 adds proper
+  end-to-end tests). Production hosting of the built files (same-site proxy, HTTPS, CSP) is Phase 12.
+- The throwaway database (`FurnitureBusiness_Phase9Smoke`) and the three servers started for the browser
+  check were removed/stopped afterwards. The dev database was not used by the frontend check.
 
 ### Phase 10 — Frontend customer khata and ledger
 
@@ -589,6 +836,81 @@ Tasks:
 - Sale/payment updates are reflected after successful API response.
 - No dashboard appears.
 
+**Phase 10 completion notes (2026-12-08)**
+
+- **Screens (all under `frontend/src/pages/customers/`):** customer list (`/customers`, the home page) with
+  search, Active/Inactive/All filter, sort, pages, a "total due / advance received" strip and "+ New customer";
+  customer page (`/customers/:id`) with billed / received / balance, details, Add sale, Record payment, Edit,
+  Admin-only Deactivate/Activate (in-page "Are you sure?" panel) and the **khata (ledger)** with date and
+  kind filters, brought-forward row, totals and paging (opens on the newest page); add / edit customer
+  (optional opening balance on add); invoice form (item search-as-you-type, quantity, price, discount,
+  estimated total); payment form (mode, date, cheque number, advance hint). **No dashboard.**
+- **Balances are never worked out in the browser.** The list, the customer page and every running balance
+  come from the API. `Due`, `Advance` and `Settled` are written as WORDS next to a sign-less amount
+  (`₹9,000.00 Due`), colour is only a help. The invoice total on the form is labelled an estimate (whole
+  paise, same rounding as the server); the saved invoice from the server is what is shown afterwards.
+- **Safety behaviours:** an invoice/payment gets a random `clientRequestId`; the same id is re-sent only for
+  an identical retry, so a dropped connection can never create two invoices or receipts. Buttons are
+  disabled while saving (double click sends one request). Forms keep what was typed when the server says no
+  and show the server's field messages next to the boxes. Search/filter/sort/page live in the address.
+  Unknown values in the address fall back to defaults.
+- **Small backend change:** problem details can carry an optional machine-readable `code`
+  (`duplicate_phone`, `stale_data`) so the screen reacts to "phone already used" (tick "Save anyway") and
+  "changed by someone else" ("Load the latest version") without reading message text. Documented in
+  `docs/API.md`; tests added. No migration.
+- **Tests:** frontend **303/303** in 15 files (was 68 in 4): money/date/estimate/request-id logic, the API
+  error `code`, and every Phase 10 screen against a fake server inside StrictMode (validation, exact request
+  payloads, success messages, duplicate phone, stale data, Admin vs Staff, ledger filters and paging,
+  request-id reuse, double click, loading/empty/error states). Backend **470/470** (Debug and Release builds:
+  0 warnings, 0 errors). `npm run typecheck`, `npm run lint` (0 warnings) and `npm run build` pass.
+  **Mutation check:** I broke 13 behaviours on purpose (new request id on every try, cheque number not
+  required, ledger not jumping to the newest page, the Due/Advance word removed, opening balance always
+  sent, notice not removed from history, sort accepting inherited names, deactivate shown to Staff, Enter
+  not cancelled in the item box, duplicate-phone confirmation not sent, blank discount sent as null, a stale
+  price message left behind). 12 were caught at once; **one survived** (the Enter key
+  in the item box, because the box disappears when an item is chosen) so I wrote a more direct test, which
+  now fails when the line is removed. All files were restored afterwards.
+- **Bugs found and fixed while building/checking this phase:**
+  1. `?sort=constructor` (or `toString`, `__proto__`) in the address was accepted as a sort because of the
+     JavaScript `in` operator, and the API would have received `sortBy=undefined`; now only the five real
+     options are accepted (4 regression tests).
+  2. After pressing "Create invoice" with nothing chosen and then choosing an item, the old "Enter the price"
+     message stayed even though the price had been filled in (found on a screenshot); choosing an item now
+     clears it, and a discount message clears when quantity or price change (2 new tests).
+  3. On a phone the khata table was cut off at the right, so the **Balance** column was not visible without
+     scrolling inside the box; at 640px and below the ledger is now one card per entry (like the customer
+     list), and on a desktop the date and reference no longer wrap.
+  4. `useApiData` now ignores an answer for a request that was already cancelled.
+- **Real browser check (Microsoft Edge, real API, throwaway database `FurnitureBusiness_Phase10Smoke`,
+  64 scripted checks, final run 64/64 on a freshly created database):** empty list; add customer with an
+  opening balance; search by name and by phone digits; sale (keyboard item choice, estimate ₹49,498.00 equals
+  the server total) and cheque/UPI payment; **every running balance, debit, credit and the footer on screen
+  equal the API's ledger**; "Payments" filter keeps the true running balance; brought-forward row; an advance
+  payment shows `₹500.00 Advance` with no minus sign; edit; the real **"changed by someone else"** answer →
+  "Load the latest version"; the real **duplicate phone** answer → "Save anyway"; deactivate refused for a
+  customer who owes money (server reason shown inside the question), allowed at ₹0, inactive customers
+  hidden from the default list and shown under "All"; no sale/payment form for an inactive customer; Staff
+  sees no Deactivate button and the API itself answers 403; phone width (375px): no sideways scroll on five
+  screens, cards for the list and the khata, every button/input at least 40px tall; nothing in
+  localStorage/sessionStorage; no console errors. I also looked at the screenshots, which is how bugs 2 and 3
+  were found. The first two runs failed 3 and 1 checks because of mistakes in my script (text in capitals
+  from CSS, Playwright matching "Deactivate" for "Activate", checking too early); no failure was a
+  product bug after the fixes above. The throwaway database and both servers were removed/stopped afterwards;
+  `FurnitureBusiness_Dev` was never used.
+- **Not verified / limits:** Firefox and Safari (only Edge was driven). The browser script is not in the repo
+  (Phase 12 adds end-to-end tests). The "newest page first" ledger behaviour for more than 100 entries is
+  tested against a fake server only (the real API's paging is covered by backend tests); the real-browser
+  ledger had 3 entries. Only the most recent attempt's request id is remembered (if someone changes an
+  invoice and then changes it back after an unclear failure, it gets a new id). After "Yes, deactivate" the
+  old state shows for a split second until the page reloads. **Two tests failed once in about 13 full frontend
+  runs** (each took 24 s while the machine seemed stalled; 6 consecutive full reruns passed); I treat it as
+  machine load, not proven. The full backend suite took 24 minutes this time (it passed).
+- **Not in this phase (Phase 11):** invoice cancel, payment reverse and manual ledger adjustment screens,
+  Items/stock screens, reports and CSV download. The backend already supports them.
+- **Business defaults still unconfirmed by the owner:** no tax/GST on invoices; a payment applies to the
+  customer's whole khata (not to one invoice); one continuous number series (`INV-000001`, `RCPT-000001`);
+  the server currently **accepts an advance payment** (more than is due) and shows it as Advance.
+
 ### Phase 11 — Items, sales, payments, reports UI
 
 **Goal:** Finish the remaining screens.
@@ -608,6 +930,88 @@ Tasks:
 - No important business rule exists only in frontend code.
 - Staff/admin permissions are respected.
 - Forms are usable on smaller screens.
+
+#### Phase 11 completion notes (2026-12-09)
+
+- **Screens (frontend):** Items (`/items`, add/edit, item page with stock history, Receive stock, Admin Adjust
+  stock and Deactivate/Activate, `/items/categories`); Invoices (`/sales` list and `/sales/:id` with lines,
+  totals, Print and Admin **Cancel invoice**); Receipts (`/payments` list and `/payments/:id` with Print and
+  Admin **Reverse payment**); khata additions (Admin **Add adjustment**, Admin **Reverse this entry**, links
+  from every khata row to its invoice/receipt, "Invoices"/"Receipts" buttons per customer); Reports
+  (`/reports/outstanding`, `/reports/sales`, `/reports/receipts`) with Admin-only **CSV download**. The menu is
+  Customers / Khata, Items, Invoices, Receipts, Reports (no dashboard). Details: `frontend/README.md`.
+- **No business rule only in the browser:** stock, totals, balances, report figures and "may this be reversed"
+  (`canReverse`) all come from the API; the browser only pre-checks obvious input mistakes (amount above 0,
+  reason of 5+ characters, "from" not after "to") and the server checks them again. Staff/Admin: Admin-only
+  buttons are hidden for Staff, and the real API answers **403** to every one of those actions (checked).
+- **Backend changes (small, with tests):**
+  1. The ledger entry now carries `saleId` / `paymentId` (also on cancellation and reversal rows) so the khata
+     can link to the document (`docs/API.md`; asserted in the sale and payment API tests).
+  2. `GlobalExceptionHandler`: a request the browser abandoned (SQL Server says "Operation cancelled by user")
+     was logged as an unhandled server error with a stack trace; it is now an `Information` line and answer
+     499, only when the client really left and only for cancellation/database exceptions (4 new tests; any
+     other exception is still a logged 500). The framework's duplicate error line for the same exception is
+     switched off in `appsettings.json` (`ExceptionHandlerMiddleware`: `None`), which also removes an error
+     line for every ordinary "409 already cancelled". Entity Framework still logs its own
+     `Database.Connection` error for a cancelled query (left as it is).
+  3. A flaky test (`ItemApiTests`, a random name containing "800" made a text search for the cost price fail)
+     now checks the JSON property instead. It was not caused by this phase.
+- **Tests:** frontend **501/501** in 28 files (was 303 in 15); backend **474/474** (Debug), Release build
+  0 warnings / 0 errors; `npm run typecheck`, `npm run lint` (0 warnings) and `npm run build` pass.
+  **Mutation check:** I broke 29 frontend behaviours on purpose (reason length and trimming, Admin-only
+  buttons shown to Staff, 409 "already cancelled/reversed" not handled, cost price shown to Staff, item
+  history not refreshed, service sending an opening stock, stale item version, missing row version, CSV shown
+  to Staff / asking for JSON / unsafe file name, wrong date range still sent, khata links and Reverse button,
+  adjustment of ₹0, list state in the address, minimum amount). **All 29 were caught.** Three more (the Items
+  card class and the two report titles) and three for the new backend handler were also caught. The CSS-only
+  fixes (stock-history tag, 900px khata) are covered by the browser layout script, not by a unit test. Every
+  file was restored afterwards (searched for leftovers).
+- **Real browser check (Microsoft Edge, real API, throwaway database `FurnitureBusiness_Phase11Smoke`):**
+  script 1 (99 checks, run 3 of 3 on a freshly created database; runs 1 and 2 failed 5 and 1 checks, all
+  mistakes in my script: ordering of the stock history, clicking before the page had loaded, expecting an
+  advance customer in the "who owes" list, wrong label names, and the rate limit below): new item with
+  cost price, duplicate code refused, category added, receive stock and Admin stock adjustment with the
+  history (screen row count equals the API), "changed by someone else" then "Load the latest version",
+  deactivate/activate, two invoices (one item, one service) and a UPI payment with stock and every khata
+  running balance equal to the API, invoice and receipt pages and lists equal to the API, **cancel invoice**
+  (stock back, customer ₹17,500.00 Advance), second cancel = 409, **reverse payment**, second reverse = 409,
+  ledger adjustment and reversing that entry, the three reports equal to the API (cancelled invoice and
+  reversed payment shown separately, not counted), **three real CSV downloads** (file name from the server,
+  UTF-8 BOM, rows equal to the filter), "from after to" sends no request, Staff user: Admin buttons absent
+  and **7 Admin calls answered 403** with nothing changed, no cost price for Staff, logout, nothing in
+  localStorage/sessionStorage, no console errors. Script 2 (layout, 22 checks): 17 pages (including a
+  cancelled invoice and a reversed receipt) at **375px phone, 768px tablet and 1280px desktop**: each page
+  really opened, no sideways scrolling of the page or inside any table, every form field inside the screen
+  and aligned, phone inputs use 16px text, buttons at least 36px tall, no console errors. I looked at the
+  screenshots.
+- **Bugs found and fixed while checking this phase:**
+  1. After a 409 "already cancelled/reversed" the explanation vanished at once (the panel closed when the
+     status reloaded); now the message stays as a notice (found by a unit test).
+  2. **My first layout check was wrong:** pages loaded in a loop used up the 30-per-minute refresh limit and the
+     later "pages" were the login page, so they passed trivially. A screenshot of 11 KB gave it away. The script
+     now opens pages without reloading and proves each page is the intended one.
+  3. Items list on a phone was a sideways-scrolling table that hid price and stock; now one card per item.
+     A test fails if the card class is removed.
+  4. Stock-history cards had an oversized grey tag; the tag, link and note are now one block.
+  5. **Tablet (768px): the khata hid its Balance column** (a Phase 10 weakness: cards started at 640px).
+     The khata now becomes cards at 900px and below (the customer list stays a table until 640px).
+  6. Receipts report: the "by payment mode" and "day by day" tables had no titles; added.
+- **Not verified / limits:** only Edge was driven (not Firefox or Safari); phone and tablet are Edge at that
+  viewport size, not a real phone; **printing** (the Print button, hidden menu and buttons) was not looked at
+  in a print preview; CSV files were checked as files (BOM, header, rows) but **not opened in Excel**; the
+  browser scripts are not in the repo (Phase 12 adds end-to-end tests). The cancel/reverse date is not chosen
+  by the user (the server uses today). Receive stock, stock adjustment and ledger adjustment have no
+  duplicate-request key (a network error shows a warning to look before retrying; the invoice and payment
+  forms are protected by `clientRequestId`). The "minimum amount" filter of the outstanding report is not kept
+  in the address. A full-page screenshot of the sales report on a phone showed its "Group by" box about 16px
+  wider than its neighbours although the measured boxes are equal; I could not reproduce it in a normal
+  screenshot. **A page reload while the refresh limit (30 per minute per IP) is used up shows the login page**
+  (reload a minute later restores the session); see `docs/SECURITY.md`. A screen to manage staff accounts
+  is **not part of the plan** (users are still created with the `create-admin` command and the API); there is
+  also no shop-settings screen and nothing can be deleted.
+- **Business defaults still unconfirmed by the owner:** no tax/GST on invoices; a payment applies to the
+  customer's whole khata (not to one invoice); one continuous number series (`INV-000001`, `RCPT-000001`);
+  the server **accepts an advance payment** (more than is due) and shows it as Advance.
 
 ### Phase 12 — End-to-end testing and production readiness
 
@@ -687,15 +1091,15 @@ Update this checklist as each phase is completed:
 - [x] Phase 0 — Foundation *(completed 2026-12-01; see Phase 0 completion notes)*
 - [x] Phase 1 — Database and domain model *(completed 2026-12-01; see Phase 1 completion notes)*
 - [x] Phase 2 — Authentication and authorization *(completed 2026-12-01; see Phase 2 completion notes)*
-- [ ] Phase 3 — Customer management
-- [ ] Phase 4 — Ledger engine
-- [ ] Phase 5 — Items and stock
-- [ ] Phase 6 — Sales and invoices
-- [ ] Phase 7 — Payments and receipts
-- [ ] Phase 8 — Reports and API hardening
-- [ ] Phase 9 — Frontend foundation
-- [ ] Phase 10 — Customer khata and ledger UI
-- [ ] Phase 11 — Remaining UI
+- [x] Phase 3 — Customer management *(completed 2026-12-02; see Phase 3 completion notes)*
+- [x] Phase 4 — Ledger engine *(completed 2026-12-08; see Phase 4 completion notes)*
+- [x] Phase 5 — Items and stock *(completed 2026-12-08; see Phase 5 completion notes)*
+- [x] Phase 6 — Sales and invoices *(completed 2026-12-08; see Phase 6 completion notes)*
+- [x] Phase 7 — Payments and receipts *(completed 2026-12-08; see Phase 7 completion notes)*
+- [x] Phase 8 — Reports and API hardening *(completed 2026-12-08; see Phase 8 completion notes)*
+- [x] Phase 9 — Frontend foundation *(completed 2026-12-08; see Phase 9 completion notes)*
+- [x] Phase 10 — Customer khata and ledger UI *(completed 2026-12-08; see Phase 10 completion notes)*
+- [x] Phase 11 — Items, sales, payments, reports UI *(completed 2026-12-09; see Phase 11 completion notes)*
 - [ ] Phase 12 — End-to-end and production readiness
 
 ---

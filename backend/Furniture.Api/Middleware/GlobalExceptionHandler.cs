@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Furniture.Application.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -15,11 +16,25 @@ internal sealed class GlobalExceptionHandler(
     ILogger<GlobalExceptionHandler> logger,
     IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
+    /// <summary>Not an official HTTP code; the common name for "the client closed the connection first".</summary>
+    private const int ClientClosedRequestStatusCode = 499;
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // The browser gave up on the request (clicked another link, reloaded, closed the tab). SqlClient reports
+        // that as a SqlException ("Operation cancelled by user"), not as an OperationCanceledException, so it
+        // would be logged as a server error with a stack trace. Nobody is waiting for an answer, so it is not an
+        // error. Only cancellation-type exceptions are treated this way: any other exception is still a real error.
+        if (httpContext.RequestAborted.IsCancellationRequested && exception is (OperationCanceledException or DbException))
+        {
+            logger.LogInformation("Request cancelled by the client: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = ClientClosedRequestStatusCode;
+            return true;
+        }
+
         ProblemDetails problem;
 
         switch (exception)
@@ -36,6 +51,31 @@ internal sealed class GlobalExceptionHandler(
             case AppException app:
                 logger.LogInformation("Request rejected ({Status}): {Title}", app.StatusCode, app.Title);
                 problem = new ProblemDetails { Status = app.StatusCode, Title = app.Title, Detail = app.Message };
+                if (app.Code is not null)
+                {
+                    problem.Extensions["code"] = app.Code;
+                }
+                break;
+
+            case BadHttpRequestException badRequest:
+                // Kestrel rejects the request itself: body larger than the limit (413), malformed
+                // request (400), timeout (408) ... This is the CLIENT's problem, not a server error.
+                // Our own wording is used, so no internal detail is echoed back.
+                var status = badRequest.StatusCode is >= 400 and < 500
+                    ? badRequest.StatusCode
+                    : StatusCodes.Status400BadRequest;
+                logger.LogInformation("Request rejected by the server ({Status}) for {Method} {Path}.",
+                    status, httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails
+                {
+                    Status = status,
+                    Title = status == StatusCodes.Status413PayloadTooLarge
+                        ? "The request is too large."
+                        : "The request could not be processed.",
+                    Detail = status == StatusCodes.Status413PayloadTooLarge
+                        ? "The request body is larger than the allowed size (1 MB)."
+                        : "The request was not valid. Please check it and try again."
+                };
                 break;
 
             default:

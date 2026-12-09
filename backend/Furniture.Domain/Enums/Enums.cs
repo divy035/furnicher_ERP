@@ -52,10 +52,11 @@ public enum PaymentMode
     Other
 }
 
-/// <summary>Kinds of human-readable numbers the app generates (C-00001, INV-000001, RCPT-000001).</summary>
+/// <summary>Kinds of human-readable numbers the app generates (C-00001, INV-000001, RCPT-000001, ADJ-000001).</summary>
 public enum DocumentType
 {
     Customer,
     SaleInvoice,
-    PaymentReceipt
+    PaymentReceipt,
+    LedgerAdjustment
 }

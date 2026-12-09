@@ -1,0 +1,1066 @@
+/* Simple, readable, mobile-first styling. One file for now; screens can add their own later. */
+
+:root {
+  --brand: #7a4a21;
+  --brand-dark: #5c3818;
+  --brand-soft: #f6ede2;
+  --text: #1f2430;
+  --muted: #5b6270;
+  --border: #d9d3ca;
+  --page: #faf8f5;
+  --card: #ffffff;
+  --danger: #b3261e;
+  --danger-soft: #fdeceb;
+  --ok: #1b6b34;
+  --ok-soft: #e8f5ec;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--page);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.25rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--brand-dark);
+}
+
+.muted {
+  color: var(--muted);
+  margin-top: 0;
+}
+
+/* Keyboard users must always see where they are. */
+:focus-visible {
+  outline: 3px solid #1a73e8;
+  outline-offset: 2px;
+}
+
+/* ---------- layout ---------- */
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--brand);
+  color: #fff;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.main-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  flex: 1 1 auto;
+}
+
+.main-nav a {
+  color: #fff;
+  text-decoration: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+}
+
+.main-nav a:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+
+.main-nav a[aria-current='page'] {
+  background: rgb(255 255 255 / 0.25);
+  font-weight: 600;
+}
+
+.user-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-name {
+  font-weight: 600;
+}
+
+.role-badge {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.full-page-message {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* ---------- cards and forms ---------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.connection-card {
+  max-width: 560px;
+  margin-top: 1rem;
+}
+
+.status-ok {
+  color: var(--ok);
+  margin: 0;
+}
+
+.status-error {
+  color: var(--danger);
+  margin: 0;
+}
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input:not([type='checkbox']),
+.field select,
+.field textarea {
+  font: inherit;
+  min-height: 44px; /* comfortable to tap on a phone */
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #8b8478;
+  border-radius: 8px;
+  background: #fff;
+  width: 100%;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input[aria-invalid='true'],
+.field select[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.form-error {
+  min-height: 1.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--danger);
+}
+
+.form-error:not(:empty) {
+  padding: 0.5rem 0.75rem;
+  background: var(--danger-soft);
+  border-radius: 8px;
+}
+
+.button {
+  font: inherit;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.button-primary {
+  width: 100%;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--brand-dark);
+}
+
+.button-secondary {
+  background: transparent;
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.7);
+}
+
+.button-secondary:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.15);
+}
+
+/* ---------- buttons that are links, and button variants ---------- */
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.button-inline {
+  width: auto;
+}
+
+.button-outline {
+  background: #fff;
+  color: var(--brand-dark);
+  border-color: var(--brand);
+}
+
+.button-outline:hover:not(:disabled) {
+  background: var(--brand-soft);
+}
+
+.button-danger {
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+.button-danger:hover:not(:disabled) {
+  background: #8c1d18;
+}
+
+a.button-primary {
+  color: #fff;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* ---------- page structure ---------- */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.page-head h1 {
+  margin-bottom: 0;
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.preserve-lines {
+  white-space: pre-line;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+}
+
+.toolbar .field {
+  margin-bottom: 0;
+  min-width: 11rem;
+  flex: 1 1 11rem;
+}
+
+.summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-soft);
+  border-radius: 8px;
+}
+
+/* ---------- balances: the WORD (Due / Advance / Settled) always accompanies the amount ---------- */
+
+.balance-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.balance-due,
+strong.balance-due {
+  color: var(--danger);
+}
+
+.balance-advance,
+strong.balance-advance {
+  color: var(--ok);
+}
+
+.balance-settled {
+  color: var(--muted);
+}
+
+.tag {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: #eee9e0;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.tag-warning {
+  background: #fff1d6;
+}
+
+/* ---------- tables ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table thead th {
+  background: #f3efe8;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table tfoot th,
+.data-table tfoot td {
+  background: #f3efe8;
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.data-table tfoot th {
+  text-align: right;
+}
+
+.ledger-table {
+  min-width: 720px;
+}
+
+/* A date or a reference number should not break into two lines. */
+.ledger-table td[data-label='Date'],
+.ledger-table td[data-label='Reference'] {
+  white-space: nowrap;
+}
+
+.ledger-row-brought td {
+  background: #faf6ef;
+  font-style: italic;
+}
+
+.ledger-reason {
+  display: block;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.pagination-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---------- feedback ---------- */
+
+.empty-state {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.loading {
+  color: var(--muted);
+}
+
+.load-error,
+.form-banner {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  color: #6b1511;
+}
+
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+}
+
+.notice-success {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok);
+  color: #134d26;
+}
+
+.notice-close {
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.6rem -0.75rem -0.6rem 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+}
+
+.confirm-panel {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  max-width: 640px;
+}
+
+.confirm-title {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.admin-actions {
+  margin: 1rem 0;
+}
+
+/* ---------- forms ---------- */
+
+.form-card {
+  max-width: 720px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.field label[data-required]::after {
+  content: ' *';
+  color: var(--danger);
+}
+
+.field-label {
+  font-weight: 600;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--danger);
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+.checkbox-label input {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.form-section,
+.line-card {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.form-section legend,
+.line-card legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+
+.type-filter {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  flex: 2 1 22rem;
+}
+
+.type-filter legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.line-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem 1rem;
+  align-items: start;
+}
+
+.line-total {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.2rem;
+}
+
+.estimate-total {
+  margin: 1rem 0;
+  font-size: 1.1rem;
+}
+
+/* ---------- item picker ---------- */
+
+.picker {
+  position: relative;
+}
+
+.picker-list {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #8b8478;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+
+.picker-list[hidden] {
+  display: none;
+}
+
+.picker-option {
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  border-bottom: 1px solid #eee9e0;
+}
+
+.picker-option-active,
+.picker-option:hover {
+  background: var(--brand-soft);
+}
+
+.picker-name {
+  font-weight: 600;
+}
+
+.picker-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-soft);
+  border-radius: 8px;
+}
+
+/* ---------- customer page ---------- */
+
+.balance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.balance-summary dt,
+.profile-list dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.balance-summary dd,
+.profile-list dd {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.balance-summary .balance-main dd {
+  font-size: 1.4rem;
+}
+
+.profile-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+}
+
+.profile-list dd {
+  font-size: 1rem;
+}
+
+.ledger h2 {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  /*
+   * The customer list becomes one card per row. A wide table does not fit a phone, and the
+   * Balance column (the most important one) would be hidden off to the right.
+   */
+  .customers-table thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .customers-table,
+  .customers-table tbody,
+  .customers-table tr,
+  .customers-table td {
+    display: block;
+  }
+
+  .customers-table tr {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .customers-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0;
+    border: none;
+    text-align: right;
+  }
+
+  .customers-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+  }
+}
+
+/*
+ * The khata is the widest table (six columns, long descriptions, tags and the "Reverse this entry" link), so it
+ * becomes one card per entry already on a tablet held upright (about 770px): the Balance column, the most
+ * important one, must never be pushed off the right edge.
+ */
+@media (max-width: 900px) {
+  .ledger-table thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .ledger-table {
+    min-width: 0;
+  }
+
+  .ledger-table,
+  .ledger-table tbody,
+  .ledger-table tfoot,
+  .ledger-table tr,
+  .ledger-table th,
+  .ledger-table td {
+    display: block;
+  }
+
+  .ledger-table tr {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ledger-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0;
+    border: none;
+    text-align: right;
+  }
+
+  .ledger-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  /* A flex column, so the description can move to the top of its card (see "order" below). */
+  .ledger-table tbody tr {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The description is a sentence with tags: show it as the heading of the card, without a label. */
+  .ledger-table td[data-label='Description'] {
+    display: block;
+    order: -1;
+    text-align: left;
+    font-weight: 600;
+  }
+
+  .ledger-table td[data-label='Description']::before {
+    content: none;
+  }
+
+  .ledger-table td:empty {
+    display: none;
+  }
+
+  .ledger-table tfoot th {
+    padding: 0.2rem 0;
+    border: none;
+    text-align: left;
+  }
+
+  .ledger-table tfoot tr {
+    background: #f3efe8;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-header {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .main-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .main-nav a {
+    padding: 0.5rem 0.6rem;
+  }
+
+  .user-box {
+    margin-left: auto;
+  }
+}
+
+/* ---------- items, invoices, receipts, reports ---------- */
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--brand-dark);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ledger-reverse {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.35rem 0;
+  font-size: 0.85rem;
+}
+
+.ledger-action-row td {
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
+.filter-note {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--brand-soft);
+  border-radius: 8px;
+}
+
+.customer-links {
+  margin: 0.5rem 0 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.5rem 0 1rem;
+  border-bottom: 2px solid var(--border);
+}
+
+.tabs a {
+  padding: 0.5rem 0.9rem;
+  margin-bottom: -2px;
+  border-bottom: 3px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tabs a:hover {
+  background: var(--brand-soft);
+}
+
+.tabs a[aria-current='page'] {
+  border-bottom-color: var(--brand);
+  font-weight: 700;
+}
+
+.notice-warning {
+  background: #fff1d6;
+  border-color: #d9a441;
+  color: var(--text);
+}
+
+.totals {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 20rem);
+  margin: 1rem 0 1rem auto;
+}
+
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.totals dt {
+  color: var(--muted);
+}
+
+.totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals .totals-grand {
+  padding-top: 0.4rem;
+  border-top: 2px solid var(--text);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.totals .totals-grand dt {
+  color: var(--text);
+}
+
+.csv-download {
+  margin: 1rem 0;
+}
+
+.report-subheading {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.items-table td[data-label='Code'],
+.sales-table td[data-label='Date'],
+.payments-table td[data-label='Date'],
+.movements-table td[data-label='Date'] {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  /* The same one-card-per-row layout as the customer list, for every table that has the "card-table" class. */
+  .card-table thead {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .card-table,
+  .card-table tbody,
+  .card-table tr,
+  .card-table td {
+    display: block;
+  }
+
+  .card-table tr {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.2rem 0;
+    border: none;
+    text-align: right;
+  }
+
+  .card-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--muted);
+    text-align: left;
+  }
+
+  .card-table td:empty {
+    display: none;
+  }
+
+  /* A cell with several parts (a tag, a link, a long note) keeps them together as ONE block, right-aligned. */
+  .card-table td > .cell-value {
+    min-width: 0;
+    text-align: right;
+  }
+
+  .totals {
+    margin-left: 0;
+  }
+}
+
+/* A clean printout of an invoice or receipt: no navigation, buttons or filters. */
+@media print {
+  .app-header,
+  .no-print {
+    display: none !important;
+  }
+
+  :root {
+    background: #fff;
+  }
+
+  .app-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .table-wrap {
+    border: none;
+  }
+
+  .tag-warning {
+    border: 1px solid currentColor;
+  }
+}

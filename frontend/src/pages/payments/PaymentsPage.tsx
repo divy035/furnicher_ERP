@@ -1,0 +1,174 @@
+import { Link } from 'react-router-dom'
+import type { PagedResult, PaymentListItem } from '../../api/types'
+import { CustomerFilterNote } from '../../components/CustomerFilterNote'
+import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { LoadError, Loading } from '../../components/Feedback'
+import { SelectField, TextField } from '../../components/FormFields'
+import { Pagination } from '../../components/Pagination'
+import { useApiData } from '../../hooks/useApiData'
+import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
+import { formatDate, isRangeInvalid } from '../../lib/dates'
+import { formatMoney } from '../../lib/money'
+import { PAYMENT_MODE_OPTIONS, modeLabel } from '../../lib/paymentModes'
+import { isGuid } from '../../lib/requestId'
+
+const PAGE_SIZE = 20
+
+const SORTS = {
+  newest: { label: 'Newest first', sortBy: 'PaymentDate', sortDirection: 'Desc' },
+  oldest: { label: 'Oldest first', sortBy: 'PaymentDate', sortDirection: 'Asc' },
+  'amount-high': { label: 'Amount: highest first', sortBy: 'Amount', sortDirection: 'Desc' },
+  'amount-low': { label: 'Amount: lowest first', sortBy: 'Amount', sortDirection: 'Asc' },
+  number: { label: 'Receipt number', sortBy: 'ReceiptNumber', sortDirection: 'Desc' },
+  customer: { label: 'Customer (A to Z)', sortBy: 'Customer', sortDirection: 'Asc' },
+} as const
+type SortKey = keyof typeof SORTS
+
+const STATUS_OPTIONS = [
+  { value: 'All', label: 'All receipts' },
+  { value: 'Active', label: 'Active receipts' },
+  { value: 'Reversed', label: 'Reversed receipts' },
+]
+
+const MODE_FILTER_OPTIONS = [{ value: '', label: 'Any mode' }, ...PAYMENT_MODE_OPTIONS]
+
+/**
+ * Every payment received (each has a receipt number), newest first. A reversed payment stays in the list with a
+ * "Reversed" tag: a receipt is never deleted, so the history always adds up.
+ */
+export function PaymentsPage() {
+  const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
+  const status = readChoice(params.get('status'), STATUS_OPTIONS.map((o) => o.value), 'All')
+  const mode = readChoice(params.get('mode'), PAYMENT_MODE_OPTIONS.map((o) => o.value as string), '')
+  const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'newest')
+  const from = readDate(params.get('from'))
+  const to = readDate(params.get('to'))
+  const customerParam = params.get('customerId') ?? ''
+  const customerId = isGuid(customerParam) ? customerParam : ''
+  const sortRule = SORTS[sort]
+  const rangeInvalid = isRangeInvalid(from, to)
+
+  const list = useApiData<PagedResult<PaymentListItem>>(
+    rangeInvalid
+      ? null
+      : `/api/v1/payments?${new URLSearchParams({
+          ...(search ? { search } : {}),
+          ...(customerId ? { customerId } : {}),
+          ...(mode ? { mode } : {}),
+          ...(from ? { from } : {}),
+          ...(to ? { to } : {}),
+          status,
+          sortBy: sortRule.sortBy,
+          sortDirection: sortRule.sortDirection,
+          page: String(page),
+          pageSize: String(PAGE_SIZE),
+        })}`,
+    { keepPreviousData: true },
+  )
+
+  const filtered = search !== '' || status !== 'All' || mode !== '' || from !== '' || to !== ''
+  const data = list.data
+
+  return (
+    <section aria-labelledby="payments-heading">
+      <div className="page-head">
+        <h1 id="payments-heading">Receipts</h1>
+      </div>
+
+      {customerId && <CustomerFilterNote customerId={customerId} what="receipts" onShowAll={() => change({ customerId: '' })} />}
+
+      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <TextField
+          id="payment-search"
+          label="Search receipts"
+          value={searchText}
+          onChange={onSearchInput}
+          autoComplete="off"
+          maxLength={100}
+          hint="Receipt number, reference, or the customer's name, phone or code"
+        />
+        <SelectField id="payment-status" label="Show" value={status} onChange={(value) => change({ status: value })} options={STATUS_OPTIONS} />
+        <SelectField id="payment-mode" label="Payment mode" value={mode} onChange={(value) => change({ mode: value })} options={MODE_FILTER_OPTIONS} />
+        <DateRangeFields idPrefix="payment" what="Payment date" from={from} to={to} onFrom={(value) => change({ from: value })} onTo={(value) => change({ to: value })} />
+        <SelectField
+          id="payment-sort"
+          label="Sort by"
+          value={sort}
+          onChange={(value) => change({ sort: value })}
+          options={(Object.keys(SORTS) as SortKey[]).map((key) => ({ value: key, label: SORTS[key].label }))}
+        />
+      </form>
+
+      {rangeInvalid && <RangeProblem />}
+      {list.error && <LoadError error={list.error} onRetry={list.reload} what="receipts" />}
+      {!rangeInvalid && !list.error && !data && <Loading what="receipts" />}
+
+      {data && !rangeInvalid && data.totalCount === 0 && (
+        <div className="empty-state">
+          {filtered ? (
+            <>
+              <h2>No receipts match</h2>
+              <p>Nothing matches your search or filter.</p>
+              <button type="button" className="button button-outline" onClick={() => clearAll(['customerId'])}>
+                Clear search and filters
+              </button>
+            </>
+          ) : (
+            <>
+              <h2>No receipts yet</h2>
+              <p>To record a payment, open a customer and press “+ Record payment”.</p>
+              <Link to="/customers" className="button button-primary button-inline">
+                Go to customers
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
+      {data && !rangeInvalid && data.totalCount > 0 && (
+        <div aria-busy={list.loading}>
+          <div className="table-wrap">
+            <table className="data-table card-table payments-table">
+              <caption className="sr-only">Receipts</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Receipt</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Paid by</th>
+                  <th scope="col" className="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((payment) => (
+                  <tr key={payment.id}>
+                    <td data-label="Receipt">
+                      <Link to={`/payments/${payment.id}`}>{payment.receiptNumber}</Link>
+                      {payment.status === 'Reversed' && <span className="tag tag-warning"> Reversed</span>}
+                    </td>
+                    <td data-label="Date">{formatDate(payment.paymentDate)}</td>
+                    <td data-label="Customer">
+                      <Link to={`/customers/${payment.customerId}`}>{payment.customerName}</Link> <span className="muted small">{payment.customerCode}</span>
+                    </td>
+                    <td data-label="Paid by">
+                      {modeLabel(payment.mode)}
+                      {payment.referenceNumber && <span className="muted small"> · {payment.referenceNumber}</span>}
+                    </td>
+                    <td data-label="Amount" className="num">{formatMoney(payment.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            label="Receipts pages"
+            page={data.page}
+            totalPages={data.totalPages}
+            onPage={(next) => change({ page: String(next) }, true)}
+            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+          />
+        </div>
+      )}
+    </section>
+  )
+}
