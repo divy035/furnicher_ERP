@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError, defaultMessage } from '../api/ApiError'
 import { useAuth } from '../auth/useAuth'
 import { safeRedirect } from '../auth/safeRedirect'
@@ -10,7 +10,11 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const destination = safeRedirect((location.state as { from?: unknown } | null)?.from)
+  // A business can bookmark its own login link, e.g. /login?business=om-interior, so nobody has to type
+  // the code every day. Nothing is saved in the browser (no localStorage).
+  const [searchParams] = useSearchParams()
 
+  const [tenantCode, setTenantCode] = useState(() => (searchParams.get('business') ?? '').trim().slice(0, 30))
   const [userName, setUserName] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -39,7 +43,7 @@ export function LoginPage() {
     setSubmitting(true)
     setError(null)
     try {
-      await login(userName.trim(), password)
+      await login(userName.trim(), password, tenantCode.trim().toLowerCase() || undefined)
       navigate(destination, { replace: true })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : defaultMessage(500))
@@ -53,6 +57,28 @@ export function LoginPage() {
       <form className="card login-card" onSubmit={handleSubmit} noValidate>
         <h1>Furniture Khata</h1>
         <p className="muted">Log in to continue.</p>
+
+        <div className="field">
+          <label htmlFor="tenantCode">Business code</label>
+          <p id="tenantCode-hint" className="field-hint">
+            The short code of your business, e.g. om-interior. Leave it empty only if you are the platform owner.
+          </p>
+          <input
+            id="tenantCode"
+            name="tenantCode"
+            type="text"
+            autoComplete="organization"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={30}
+            value={tenantCode}
+            onChange={(event) => setTenantCode(event.target.value)}
+            aria-describedby="tenantCode-hint"
+            disabled={submitting}
+            autoFocus={tenantCode === ''}
+          />
+        </div>
 
         <div className="field">
           <label htmlFor="userName">User name</label>
@@ -69,7 +95,7 @@ export function LoginPage() {
             onChange={(event) => setUserName(event.target.value)}
             aria-invalid={missingUserName}
             disabled={submitting}
-            autoFocus
+            autoFocus={tenantCode !== ''}
           />
         </div>
 

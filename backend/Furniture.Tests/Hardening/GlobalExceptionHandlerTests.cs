@@ -145,6 +145,29 @@ public class GlobalExceptionHandlerTests
     }
 
     [Fact]
+    public async Task A_wrapped_database_cancellation_after_the_client_left_is_not_logged_as_an_error()
+    {
+        // EF Core sometimes wraps the SqlException ("An exception has been raised that is likely due to a transient failure").
+        var wrapped = new InvalidOperationException("likely due to a transient failure",
+            new FakeDbException("The request failed to run because the batch is aborted. Operation cancelled by user."));
+        var (status, written, logged) = await HandleAbortedAsync(wrapped, clientGaveUp: true);
+
+        Assert.Equal(499, status);
+        Assert.Null(written);
+        Assert.DoesNotContain(LogLevel.Error, logged);
+    }
+
+    [Fact]
+    public async Task A_wrapped_database_failure_while_the_client_is_still_there_is_still_a_logged_500()
+    {
+        var wrapped = new InvalidOperationException("likely due to a transient failure", new FakeDbException("Cannot open database"));
+        var (status, _, logged) = await HandleAbortedAsync(wrapped, clientGaveUp: false);
+
+        Assert.Equal(500, status);
+        Assert.Contains(LogLevel.Error, logged);
+    }
+
+    [Fact]
     public async Task A_plain_cancellation_after_the_client_left_is_not_logged_as_an_error()
     {
         var (status, written, logged) = await HandleAbortedAsync(new OperationCanceledException(), clientGaveUp: true);

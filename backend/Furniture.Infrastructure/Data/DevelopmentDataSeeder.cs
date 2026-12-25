@@ -26,6 +26,14 @@ public sealed class DevelopmentDataSeeder(AppDbContext db, ILogger<DevelopmentDa
             return;
         }
 
+        // Sample items go into the oldest business only (if there is one yet).
+        var tenant = await db.Tenants.AsNoTracking().OrderBy(t => t.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken);
+        if (tenant is null)
+        {
+            return;
+        }
+        db.Tenant.Set(tenant.Id, tenant.Code);
+
         if (await db.ItemCategories.AnyAsync(cancellationToken))
         {
             return; // already seeded

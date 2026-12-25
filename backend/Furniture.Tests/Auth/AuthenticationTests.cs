@@ -108,7 +108,7 @@ public sealed class AuthenticationTests(ApiFactory factory)
     public async Task Deactivated_user_cannot_log_in()
     {
         var user = await factory.CreateUserAsync();
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = factory.CreateTenantScope())
         {
             await scope.ServiceProvider.GetRequiredService<IUserAdminService>().DeactivateAsync(user.Id, default);
         }
@@ -242,7 +242,7 @@ public sealed class AuthenticationTests(ApiFactory factory)
     {
         await factory.CreateUserAsync(Roles.Admin);
 
-        using var scope = factory.Services.CreateScope();
+        using var scope = factory.CreateTenantScope();
         var users = scope.ServiceProvider.GetRequiredService<IUserAdminService>();
 
         await Assert.ThrowsAsync<ConflictException>(() => users.CreateInitialAdminAsync(

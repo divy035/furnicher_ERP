@@ -9,6 +9,22 @@ public abstract class Entity
     public Guid Id { get; set; }
 }
 
+/// <summary>
+/// A record that belongs to ONE business (tenant). The database layer fills in TenantId
+/// automatically when the record is added, never lets it change, and every query only ever
+/// sees the rows of the logged-in user's business (EF Core global query filter).
+/// </summary>
+public interface ITenantOwned
+{
+    Guid TenantId { get; set; }
+}
+
+/// <summary>Base class for business records that belong to one tenant.</summary>
+public abstract class TenantEntity : Entity, ITenantOwned
+{
+    public Guid TenantId { get; set; }
+}
+
 /// <summary>Records who created the row and when. Filled in automatically on save.</summary>
 public interface ICreatedAudit
 {
@@ -29,3 +45,10 @@ public interface IUpdatedAudit
 /// with a new reversal/adjustment record, never by editing history.
 /// </summary>
 public interface IImmutableEntity;
+
+/// <summary>
+/// Marker for child rows that are replaced as a whole when their parent is edited
+/// (quotation lines). Only these may be removed; every other business record is
+/// deactivated, cancelled or reversed instead.
+/// </summary>
+public interface IReplaceableEntity;

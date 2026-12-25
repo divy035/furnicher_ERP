@@ -15,7 +15,7 @@ namespace Furniture.Domain.Entities;
 /// Exactly one of Debit/Credit is greater than zero (enforced by the database).
 /// Entries are immutable: a mistake is fixed by adding a reversal entry.
 /// </summary>
-public class LedgerEntry : Entity, ICreatedAudit, IImmutableEntity
+public class LedgerEntry : TenantEntity, ICreatedAudit, IImmutableEntity
 {
     /// <summary>
     /// Database-generated, ever-increasing number. Used to order entries that share

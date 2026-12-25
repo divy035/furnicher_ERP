@@ -70,8 +70,9 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem 1.25rem;
-  padding: 0.6rem 1rem;
+  padding: 0.6rem 1.25rem;
   background: var(--brand);
   color: #fff;
 }
@@ -81,27 +82,54 @@ a {
   font-size: 1.15rem;
 }
 
+/* The logged-in user's business, next to the app name. */
+.brand-business {
+  font-weight: 400;
+}
+
+.app-body {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.app-sidebar {
+  width: 230px;
+  flex: 0 0 230px;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  padding: 1rem 0.75rem;
+}
+
 .main-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 0.25rem;
-  flex: 1 1 auto;
 }
 
 .main-nav a {
-  color: #fff;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--text);
   text-decoration: none;
-  padding: 0.5rem 0.75rem;
-  border-radius: 6px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+  font-weight: 500;
 }
 
 .main-nav a:hover {
-  background: rgb(255 255 255 / 0.15);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
 }
 
 .main-nav a[aria-current='page'] {
-  background: rgb(255 255 255 / 0.25);
-  font-weight: 600;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  border-left-color: var(--brand);
+  font-weight: 700;
 }
 
 .user-box {
@@ -109,6 +137,7 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  margin-left: auto;
 }
 
 .user-name {
@@ -125,10 +154,11 @@ a {
 
 .app-main {
   flex: 1;
+  min-width: 0;
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1rem 1.25rem;
 }
 
 .full-page-message {
@@ -857,22 +887,44 @@ strong.balance-advance {
   }
 }
 
+@media (max-width: 768px) {
+  .app-body {
+    flex-direction: column;
+  }
+
+  .app-sidebar {
+    width: 100%;
+    flex: none;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+  }
+
+  .main-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .main-nav a {
+    border-left: none;
+    border-bottom: 3px solid transparent;
+    padding: 0.45rem 0.7rem;
+  }
+
+  .main-nav a[aria-current='page'] {
+    border-left-color: transparent;
+    border-bottom-color: var(--brand);
+  }
+}
+
 @media (max-width: 600px) {
   .app-header {
     padding: 0.6rem 0.75rem;
   }
 
-  .main-nav {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .main-nav a {
-    padding: 0.5rem 0.6rem;
-  }
-
-  .user-box {
-    margin-left: auto;
+  .app-main {
+    padding: 0.75rem;
   }
 }
 
@@ -1043,6 +1095,7 @@ strong.balance-advance {
 /* A clean printout of an invoice or receipt: no navigation, buttons or filters. */
 @media print {
   .app-header,
+  .app-sidebar,
   .no-print {
     display: none !important;
   }
@@ -1062,5 +1115,235 @@ strong.balance-advance {
 
   .tag-warning {
     border: 1px solid currentColor;
+  }
+}
+
+/* ------------------------------------------------------------------ quotations */
+
+.form-card-wide {
+  max-width: 1100px;
+}
+
+.quote-party-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0 1.25rem;
+}
+
+.quote-entry-table input {
+  width: 100%;
+  min-width: 4.5rem;
+  font: inherit;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  text-align: right;
+}
+
+.quote-entry-table td.quote-desc input {
+  min-width: 12rem;
+  text-align: left;
+}
+
+.quote-entry-table input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.quote-entry-table td {
+  vertical-align: top;
+}
+
+.button-small {
+  padding: 0.25rem 0.6rem;
+  min-height: 0;
+}
+
+/* The printable sheet: looks like the business's own quotation letterhead. */
+.quote-sheet {
+  background: #fff;
+  color: #111;
+  max-width: 820px;
+  margin: 1rem 0;
+  padding: 2rem 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.quote-letterhead {
+  text-align: center;
+  margin-bottom: 0.75rem;
+}
+
+.quote-letterhead p {
+  margin: 0.1rem 0;
+}
+
+.quote-business {
+  margin: 0;
+  font-size: 2rem;
+  letter-spacing: 0.06em;
+  color: var(--brand-dark);
+  text-transform: uppercase;
+}
+
+.quote-owner {
+  font-weight: 600;
+}
+
+.quote-tagline {
+  font-style: italic;
+  color: #444;
+}
+
+.quote-meta {
+  font-size: 0.9rem;
+  color: #444;
+}
+
+.quote-title-bar {
+  background: var(--brand-dark);
+  color: #fff;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  padding: 0.4rem;
+  margin: 0.75rem 0 1rem;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.quote-party {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.quote-party p {
+  margin: 0.1rem 0;
+}
+
+.quote-to-name {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.quote-date {
+  text-align: right;
+}
+
+.quote-number {
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.quote-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.quote-table th,
+.quote-table td {
+  border: 1px solid #999;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+}
+
+.quote-table thead th {
+  background: var(--brand-soft);
+  text-align: center;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.quote-table .num,
+.quote-table thead th.num {
+  text-align: right;
+}
+
+.quote-table .quote-size {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.quote-grand th,
+.quote-grand td {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.quote-grand th {
+  text-align: right;
+}
+
+.quote-words {
+  margin: 0.75rem 0;
+}
+
+.quote-terms h2 {
+  font-size: 1rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.quote-terms ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.quote-sign {
+  margin-top: 2.5rem;
+  text-align: right;
+}
+
+.quote-sign p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.quote-sign-line {
+  margin-top: 2.5rem !important;
+  font-weight: 400 !important;
+}
+
+.quote-footer {
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #ccc;
+  text-align: center;
+  font-style: italic;
+  color: #555;
+}
+
+@media (max-width: 640px) {
+  .quote-sheet {
+    padding: 1rem;
+  }
+
+  .quote-party {
+    flex-direction: column;
+  }
+
+  .quote-date {
+    text-align: left;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .quote-sheet {
+    border: none;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+
+  .quote-table tr {
+    break-inside: avoid;
   }
 }

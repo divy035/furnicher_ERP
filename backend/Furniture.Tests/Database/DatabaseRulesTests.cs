@@ -58,21 +58,20 @@ public sealed class DatabaseRulesTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Required_settings_and_counters_exist_and_settings_is_single_row()
+    public async Task Required_settings_and_counters_exist_and_settings_is_single_row_per_tenant()
     {
         var (scope, db) = factory.CreateDbContext();
         using (scope)
         {
             var settings = await db.BusinessSettings.SingleAsync();
-            Assert.Equal(1, settings.Id);
+            Assert.Equal(factory.TestTenantId, settings.TenantId);
             Assert.Equal("INR", settings.CurrencyCode);
-            Assert.False(settings.AllowNegativeStock);
             Assert.False(settings.TaxEnabled);
-            Assert.Equal(4, await db.DocumentCounters.CountAsync()); // C-, INV-, RCPT-, ADJ-
+            Assert.Equal(5, await db.DocumentCounters.CountAsync()); // C-, INV-, RCPT-, ADJ-, QT-
         }
 
         await Assert.ThrowsAsync<DbUpdateException>(() =>
-            SaveAsync(new BusinessSettings { Id = 2, BusinessName = "Second row" }));
+            SaveAsync(new BusinessSettings { BusinessName = "Second row" }));
     }
 
     // ---------- unique numbers ----------

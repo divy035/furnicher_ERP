@@ -16,6 +16,16 @@ export const sampleUser: UserSummary = {
   userName: 'owner',
   fullName: 'Shop Owner',
   roles: ['Admin'],
+  tenant: { id: '7e5a1c00-0000-4000-8000-000000000001', code: 'main', name: 'Sharma Furniture' },
+}
+
+/** The platform owner: manages businesses, belongs to none. */
+export const superAdminUser: UserSummary = {
+  id: '6f1f0c52-3c29-4f0e-9d3a-0d6f8d7f9999',
+  userName: 'platform',
+  fullName: 'Platform Owner',
+  roles: ['SuperAdmin'],
+  tenant: null,
 }
 
 export function sampleSession(accessToken = 'token-1', user: UserSummary = sampleUser): LoginResponse {

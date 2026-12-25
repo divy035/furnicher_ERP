@@ -9,7 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Furniture.Tests.Infrastructure;
 
-public sealed record TestUser(Guid Id, string UserName, string Password, string Role);
+public sealed record TestUser(Guid Id, string UserName, string Password, string Role,
+    string? TenantCode = ApiFactory.TestTenantCode);
 
 public static class AuthTestHelpers
 {
@@ -17,14 +18,15 @@ public static class AuthTestHelpers
 
     /// <summary>Creates a user directly through the service (as if an Admin created it).</summary>
     public static async Task<TestUser> CreateUserAsync(this ApiFactory factory, string role = Roles.Staff,
-        string password = DefaultPassword)
+        string password = DefaultPassword, Guid? tenantId = null, string tenantCode = ApiFactory.TestTenantCode)
     {
         using var scope = factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenantId ?? factory.TestTenantId, tenantCode);
         var users = scope.ServiceProvider.GetRequiredService<IUserAdminService>();
         var userName = "u" + Guid.NewGuid().ToString("N")[..12];
         var created = await users.CreateAsync(
             new CreateUserRequest(userName, "Test " + role, null, password, role), CancellationToken.None);
-        return new TestUser(created.Id, userName, password, role);
+        return new TestUser(created.Id, userName, password, role, tenantCode);
     }
 
     /// <summary>
@@ -38,12 +40,13 @@ public static class AuthTestHelpers
             AllowAutoRedirect = false
         });
 
-    public static Task<HttpResponseMessage> PostLoginAsync(this HttpClient client, string userName, string password) =>
-        client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(userName, password));
+    public static Task<HttpResponseMessage> PostLoginAsync(this HttpClient client, string userName, string password,
+        string? tenantCode = ApiFactory.TestTenantCode) =>
+        client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(userName, password, tenantCode));
 
     public static async Task<LoginResponse> LoginAsync(this HttpClient client, TestUser user)
     {
-        var response = await client.PostLoginAsync(user.UserName, user.Password);
+        var response = await client.PostLoginAsync(user.UserName, user.Password, user.TenantCode);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<LoginResponse>())!;
     }

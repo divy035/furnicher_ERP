@@ -40,7 +40,9 @@ public sealed partial class ApiHardeningTests(ApiFactory factory)
 
             var url = "/" + RouteParameter().Replace(endpoint.RoutePattern.RawText!, Guid.NewGuid().ToString());
             var anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
-            var adminOnly = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a => a.Policy == Policies.AdminOnly);
+            // Super-Admin-only endpoints (tenant management) must refuse a business Staff user too.
+            var adminOnly = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                .Any(a => a.Policy is Policies.AdminOnly or Policies.SuperAdminOnly);
             foreach (var method in methods)
             {
                 result.Add(new EndpointInfo($"{action.ControllerName}.{action.ActionName}", method, url, anonymous, adminOnly));
@@ -163,7 +165,9 @@ public sealed partial class ApiHardeningTests(ApiFactory factory)
                 ["name"] = jwt.GetClaim("name").Value,
                 ["full_name"] = jwt.GetClaim("full_name").Value,
                 ["sstamp"] = securityStamp ?? jwt.GetClaim("sstamp").Value,
-                ["role"] = new[] { "Admin" }
+                ["role"] = new[] { "Admin" },
+                ["tenant_id"] = jwt.GetClaim("tenant_id").Value,
+                ["tenant_code"] = jwt.GetClaim("tenant_code").Value
             },
             SigningCredentials = new SigningCredentials(
                 TokenService.CreateSigningKey(signingKey ?? settings.SigningKey), SecurityAlgorithms.HmacSha256)

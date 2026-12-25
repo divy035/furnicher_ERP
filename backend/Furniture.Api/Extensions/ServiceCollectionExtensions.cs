@@ -27,7 +27,13 @@ public static class ServiceCollectionExtensions
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
             })
             // Enums are sent/received as readable text ("Due", "Advance") instead of numbers (0, 1).
-            .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+            .AddJsonOptions(options =>
+            {
+                options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                // A broken request body must never echo the program's own type names back to the caller
+                // ("could not be converted to Furniture.Application.DTOs...."). The message is generic instead.
+                options.AllowInputFormatterExceptionMessages = false;
+            });
 
         // Safe, standard error format (RFC 7807 "problem details") for every error response.
         services.AddProblemDetails(options =>

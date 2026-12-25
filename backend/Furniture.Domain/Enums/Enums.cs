@@ -58,5 +58,6 @@ public enum DocumentType
     Customer,
     SaleInvoice,
     PaymentReceipt,
-    LedgerAdjustment
+    LedgerAdjustment,
+    Quotation
 }

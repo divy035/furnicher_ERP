@@ -17,6 +17,7 @@ public sealed class UserAdminService(
     AppDbContext db,
     IAuditLogger audit,
     ICurrentUser currentUser,
+    ITenantContext tenantContext,
     TimeProvider clock) : IUserAdminService
 {
     public async Task<IReadOnlyList<UserResponse>> ListAsync(CancellationToken cancellationToken)
@@ -161,8 +162,12 @@ public sealed class UserAdminService(
     private async Task<ApplicationUser> CreateUserAsync(CreateUserRequest request, CancellationToken cancellationToken,
         string auditAction = "User.Created")
     {
+        // A user always belongs to the business of the Admin creating them (never chosen by the client).
+        var tenantId = tenantContext.TenantId
+            ?? throw new BusinessRuleException("Users can only be created inside a business.");
         var user = new ApplicationUser
         {
+            TenantId = tenantId,
             UserName = request.UserName.Trim(),
             FullName = request.FullName.Trim(),
             Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),

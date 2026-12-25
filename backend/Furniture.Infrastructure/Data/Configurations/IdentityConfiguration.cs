@@ -11,6 +11,23 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
     public void Configure(EntityTypeBuilder<ApplicationUser> b)
     {
         b.Property(x => x.FullName).HasMaxLength(100).IsRequired();
+
+        // User names are unique PER BUSINESS ("admin" can exist in every tenant). Identity's own
+        // index (unique on the name alone) is replaced by one on (TenantId, name), same index name.
+        // Super Admins have TenantId NULL; SQL Server treats NULLs as equal here, so their names are unique too.
+        var identityIndex = b.Metadata.GetIndexes()
+            .FirstOrDefault(i => i.Properties.Count == 1 && i.Properties[0].Name == nameof(ApplicationUser.NormalizedUserName));
+        if (identityIndex is not null)
+        {
+            b.Metadata.RemoveIndex(identityIndex);
+        }
+        b.HasIndex(x => new { x.TenantId, x.NormalizedUserName })
+            .IsUnique()
+            .HasDatabaseName("UserNameIndex")
+            .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+        b.HasOne<Furniture.Domain.Entities.Tenant>().WithMany()
+            .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -22,6 +39,7 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<IdentityRole<
 {
     public static readonly Guid AdminRoleId = Guid.Parse("6f1c2b0e-4a57-4c2e-9d1a-0a6b1c9e7a01");
     public static readonly Guid StaffRoleId = Guid.Parse("6f1c2b0e-4a57-4c2e-9d1a-0a6b1c9e7a02");
+    public static readonly Guid SuperAdminRoleId = Guid.Parse("6f1c2b0e-4a57-4c2e-9d1a-0a6b1c9e7a03");
 
     public void Configure(EntityTypeBuilder<IdentityRole<Guid>> b)
     {
@@ -35,6 +53,11 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<IdentityRole<
             {
                 Id = StaffRoleId, Name = Roles.Staff, NormalizedName = Roles.Staff.ToUpperInvariant(),
                 ConcurrencyStamp = "9b0c3e64-1a1f-4d39-8a55-2f7d2e1c0a02"
+            },
+            new IdentityRole<Guid>
+            {
+                Id = SuperAdminRoleId, Name = Roles.SuperAdmin, NormalizedName = Roles.SuperAdmin.ToUpperInvariant(),
+                ConcurrencyStamp = "9b0c3e64-1a1f-4d39-8a55-2f7d2e1c0a03"
             });
     }
 }

@@ -16,3 +16,8 @@ export function useAuth(): AuthContextValue {
 export function useIsAdmin(): boolean {
   return useAuth().user?.roles.includes('Admin') ?? false
 }
+
+/** True for the platform owner (manages businesses only; never sees any business's data). */
+export function useIsSuperAdmin(): boolean {
+  return useAuth().user?.roles.includes('SuperAdmin') ?? false
+}

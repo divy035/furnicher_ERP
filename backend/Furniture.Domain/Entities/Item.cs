@@ -3,7 +3,7 @@ using Furniture.Domain.Common;
 namespace Furniture.Domain.Entities;
 
 /// <summary>Furniture category, e.g. Sofa, Bed, Dining Table.</summary>
-public class ItemCategory : Entity, ICreatedAudit, IUpdatedAudit
+public class ItemCategory : TenantEntity, ICreatedAudit, IUpdatedAudit
 {
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
@@ -17,7 +17,7 @@ public class ItemCategory : Entity, ICreatedAudit, IUpdatedAudit
 }
 
 /// <summary>A furniture product or service that can be sold.</summary>
-public class Item : Entity, ICreatedAudit, IUpdatedAudit
+public class Item : TenantEntity, ICreatedAudit, IUpdatedAudit
 {
     /// <summary>Unique item code / SKU.</summary>
     public string Code { get; set; } = string.Empty;

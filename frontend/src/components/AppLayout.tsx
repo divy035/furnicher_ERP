@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { useAuth } from '../auth/useAuth'
+import { useAuth, useIsSuperAdmin } from '../auth/useAuth'
 
 /**
- * The frame around every logged-in page: top bar with the app name, navigation, the logged-in user and
- * Logout. There is no dashboard: the first page after login is Customers / Khata. Staff and Admin see the
- * same navigation; what differs is the buttons inside the pages (the server enforces the real rules).
+ * The frame around every logged-in page: top bar with the app name, logged-in user and Logout,
+ * ERP-style navigation in the left sidebar, and main content on the right. There is no dashboard:
+ * the first page after login is Customers / Khata. Staff and Admin see the same navigation;
+ * what differs is the buttons inside the pages (the server enforces the real rules).
+ * The platform Super Admin has no business, so they only see "Businesses" (tenant management).
  */
 export function AppLayout() {
   const { user, logout } = useAuth()
+  const isSuperAdmin = useIsSuperAdmin()
   const [loggingOut, setLoggingOut] = useState(false)
 
   async function handleLogout() {
@@ -19,15 +22,10 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <span className="brand">Furniture Khata</span>
-
-        <nav aria-label="Main" className="main-nav">
-          <NavLink to="/customers">Customers / Khata</NavLink>
-          <NavLink to="/items">Items</NavLink>
-          <NavLink to="/sales">Invoices</NavLink>
-          <NavLink to="/payments">Receipts</NavLink>
-          <NavLink to="/reports">Reports</NavLink>
-        </nav>
+        <span className="brand">
+          Furniture Khata
+          {user?.tenant && <span className="brand-business"> · {user.tenant.name}</span>}
+        </span>
 
         <div className="user-box">
           <span className="user-name">{user?.fullName}</span>
@@ -42,9 +40,29 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="app-main">
-        <Outlet />
-      </main>
+      <div className="app-body">
+        <aside className="app-sidebar no-print">
+          <nav aria-label="Main" className="main-nav">
+            {isSuperAdmin ? (
+              <NavLink to="/platform/tenants">Businesses</NavLink>
+            ) : (
+              <>
+                <NavLink to="/customers">Customers / Khata</NavLink>
+                <NavLink to="/items">Items</NavLink>
+                <NavLink to="/sales">Invoices</NavLink>
+                <NavLink to="/payments">Receipts</NavLink>
+                <NavLink to="/quotations">Quotations</NavLink>
+                <NavLink to="/reports">Reports</NavLink>
+                <NavLink to="/settings">Settings</NavLink>
+              </>
+            )}
+          </nav>
+        </aside>
+
+        <main className="app-main">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }

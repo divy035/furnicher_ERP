@@ -8,11 +8,13 @@ import type { LoginResponse } from './types'
  * set the HttpOnly refresh cookie. On failure an ApiError is thrown; a wrong password always gives the
  * same message, whatever the reason, so nobody can find out which user names exist.
  */
-export async function login(userName: string, password: string): Promise<LoginResponse> {
+export async function login(userName: string, password: string, tenantCode?: string): Promise<LoginResponse> {
+  // An empty business code is only for the platform Super Admin; the field is then left out.
+  const body = tenantCode ? { tenantCode, userName, password } : { userName, password }
   const response = await send('/api/v1/auth/login', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userName, password }),
+    body: JSON.stringify(body),
   })
   if (!response.ok) {
     throw await readApiError(response)

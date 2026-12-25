@@ -7,7 +7,7 @@ namespace Furniture.Domain.Entities;
 /// One change to an item's stock. Positive quantity = stock in, negative = stock out.
 /// Immutable: corrections are new Adjustment movements.
 /// </summary>
-public class StockMovement : Entity, ICreatedAudit, IImmutableEntity
+public class StockMovement : TenantEntity, ICreatedAudit, IImmutableEntity
 {
     public Guid ItemId { get; set; }
     public Item Item { get; set; } = null!;

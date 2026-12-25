@@ -47,6 +47,8 @@ public sealed class StockPoster(AppDbContext db)
         var allowNegative = await db.BusinessSettings.AsNoTracking()
             .Select(s => s.AllowNegativeStock)
             .SingleAsync(cancellationToken);
+        // Raw SQL is not covered by the tenant query filter: the tenant is checked in the WHERE explicitly.
+        var tenantId = db.CurrentTenantId ?? throw new InvalidOperationException("Stock changes need a business (tenant).");
 
         // Explicit decimal(18,3): a raw-SQL decimal parameter would otherwise default to 2 decimals
         // and silently round 12.375 to 12.38.
@@ -56,11 +58,13 @@ public sealed class StockPoster(AppDbContext db)
             SET [CurrentStock] = [CurrentStock] + @quantity
             OUTPUT inserted.[CurrentStock] AS [Value]
             WHERE [Id] = @itemId
+              AND [TenantId] = @tenantId
               AND [TracksStock] = 1
               AND (@allowNegative = 1 OR [CurrentStock] + @quantity >= 0)
             """,
             new SqlParameter("@quantity", SqlDbType.Decimal) { Precision = 18, Scale = 3, Value = quantity },
             new SqlParameter("@itemId", SqlDbType.UniqueIdentifier) { Value = itemId },
+            new SqlParameter("@tenantId", SqlDbType.UniqueIdentifier) { Value = tenantId },
             new SqlParameter("@allowNegative", SqlDbType.Bit) { Value = allowNegative })
             .ToListAsync(cancellationToken);
 

@@ -91,7 +91,7 @@ public sealed class AuthorizationTests(ApiFactory factory)
         var client = await factory.CreateAuthorizedClientAsync(staff);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/auth/me")).StatusCode);
 
-        using (var scope = factory.Services.CreateScope())
+        using (var scope = factory.CreateTenantScope())
         {
             await scope.ServiceProvider.GetRequiredService<IUserAdminService>().DeactivateAsync(staff.Id, default);
         }

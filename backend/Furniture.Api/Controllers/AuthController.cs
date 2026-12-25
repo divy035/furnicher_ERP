@@ -1,4 +1,5 @@
 using Furniture.Api.Extensions;
+using Furniture.Application.Common;
 using Furniture.Application.DTOs.Auth;
 using Furniture.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -105,7 +106,7 @@ public sealed class AuthController(
 
     /// <summary>The logged-in user's details and role.</summary>
     [HttpGet("me")]
-    [Authorize]
+    [Authorize(Policy = Policies.AnyUser)]
     [ProducesResponseType(typeof(UserSummary), StatusCodes.Status200OK)]
     public async Task<UserSummary> Me(CancellationToken cancellationToken) =>
         await authService.GetCurrentUserAsync(currentUser.UserId!.Value, cancellationToken);
@@ -114,7 +115,7 @@ public sealed class AuthController(
     /// <response code="204">Password changed.</response>
     /// <response code="400">Current password wrong or new password too weak.</response>
     [HttpPost("change-password")]
-    [Authorize]
+    [Authorize(Policy = Policies.AnyUser)]
     [EnableRateLimiting(RateLimitSettings.SensitivePolicy)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

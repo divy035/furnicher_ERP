@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { installFakeApi, jsonResponse, problem, sampleSession, type FakeHandler } from './test/fakeApi'
+import { installFakeApi, jsonResponse, problem, sampleSession, superAdminUser, type FakeHandler } from './test/fakeApi'
 import { customerRow, paged } from './test/fixtures'
 import { currentPath, renderApp, sessionHandlers, staffUser } from './test/renderApp'
 
@@ -40,7 +40,10 @@ function serverWithoutSession(extra: Record<string, FakeHandler> = {}) {
   })
 }
 
-async function fillLogin(user: ReturnType<typeof userEvent.setup>, userName: string, password: string) {
+async function fillLogin(user: ReturnType<typeof userEvent.setup>, userName: string, password: string, business = 'main') {
+  if (business) {
+    await user.type(await screen.findByLabelText('Business code'), business)
+  }
   await user.type(await screen.findByLabelText('User name'), userName)
   await user.type(screen.getByLabelText('Password'), password)
 }
@@ -112,17 +115,49 @@ describe('when nobody is logged in', () => {
       expect(api.count('POST /api/v1/auth/login')).toBe(0)
     })
 
-    it('logs in, shows the customers page, and trims the user name', async () => {
+    it('logs in, shows the customers page, and trims the user name and business code', async () => {
       const api = serverWithoutSession()
       const user = renderApp(['/login'])
 
-      await fillLogin(user, '  owner  ', 'Correct-Horse-1')
+      await fillLogin(user, '  owner  ', 'Correct-Horse-1', ' OM-Interior ')
       await user.click(logInButton())
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
       expect(currentPath()).toBe('/customers')
       expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toEqual({
+        tenantCode: 'om-interior',
         userName: 'owner',
+        password: 'Correct-Horse-1',
+      })
+    })
+
+    it('fills the business code from a bookmarked link (?business=...) and stores nothing in the browser', async () => {
+      const api = serverWithoutSession()
+      const user = renderApp(['/login?business=om-interior'])
+
+      expect(await screen.findByLabelText('Business code')).toHaveValue('om-interior')
+      await fillLogin(user, 'owner', 'Correct-Horse-1', '')
+      await user.click(logInButton())
+
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+      expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toMatchObject({ tenantCode: 'om-interior' })
+      expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
+    })
+
+    it('leaves the business code out for the platform owner and opens the business list', async () => {
+      const api = serverWithoutSession({
+        'POST /api/v1/auth/login': () => jsonResponse(200, sampleSession('t3', superAdminUser)),
+        'GET /api/v1/tenants': () => jsonResponse(200, []),
+      })
+      const user = renderApp(['/login'])
+
+      await fillLogin(user, 'platform', 'Correct-Horse-1', '')
+      await user.click(logInButton())
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Businesses' })).toBeInTheDocument()
+      expect(currentPath()).toBe('/platform/tenants')
+      expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toEqual({
+        userName: 'platform',
         password: 'Correct-Horse-1',
       })
     })
@@ -254,6 +289,7 @@ describe('when a session exists', () => {
 
     const banner = await screen.findByRole('banner')
     expect(within(banner).getByText('Shop Owner')).toBeInTheDocument()
+    expect(within(banner).getByText(/Sharma Furniture/)).toBeInTheDocument()
     expect(within(banner).getByText('Admin')).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Customers / Khata' })).toBeInTheDocument()
   })
@@ -261,7 +297,7 @@ describe('when a session exists', () => {
   it.each([
     ['an Admin', undefined],
     ['a Staff user', staffUser],
-  ])('shows %s the whole menu: customers, items, invoices, receipts and reports', async (_who, user) => {
+  ])('shows %s the whole menu: customers, items, invoices, receipts, quotations, reports and settings', async (_who, user) => {
     serverWithSession(user ? sessionHandlers(user) : {})
 
     renderApp(['/customers'])
@@ -273,7 +309,9 @@ describe('when a session exists', () => {
       ['Items', '/items'],
       ['Invoices', '/sales'],
       ['Receipts', '/payments'],
+      ['Quotations', '/quotations'],
       ['Reports', '/reports'],
+      ['Settings', '/settings'],
     ])
   })
 

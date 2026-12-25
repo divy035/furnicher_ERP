@@ -9,6 +9,8 @@ namespace Furniture.Domain.Entities;
 /// </summary>
 public class AuditLog : Entity, IImmutableEntity
 {
+    /// <summary>The business the action happened in. Null for platform (Super Admin) actions and unknown-business logins.</summary>
+    public Guid? TenantId { get; set; }
     public DateTime OccurredAtUtc { get; set; }
     /// <summary>Who did it. Null for anonymous events such as a failed login.</summary>
     public Guid? UserId { get; set; }
@@ -23,14 +25,35 @@ public class AuditLog : Entity, IImmutableEntity
 }
 
 /// <summary>
-/// Business profile and switches. There is exactly ONE row (Id = 1), enforced by the database.
+/// One business (tenant) using the app. Every business record belongs to exactly one tenant,
+/// and users of one tenant can never see another tenant's data. Tenants are created by a
+/// Super Admin and are deactivated, never deleted.
 /// </summary>
-public class BusinessSettings : IUpdatedAudit
+public class Tenant : Entity, ICreatedAudit, IUpdatedAudit
 {
-    public const int SingletonId = 1;
+    /// <summary>Short login code typed on the login page, e.g. "om-interior". Lower-case, unique.</summary>
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    /// <summary>A deactivated tenant's users cannot log in, and their open sessions stop working.</summary>
+    public bool IsActive { get; set; } = true;
 
-    public int Id { get; set; } = SingletonId;
+    public DateTime CreatedAtUtc { get; set; }
+    public Guid? CreatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+}
+
+/// <summary>
+/// Business profile and switches. Exactly ONE row per tenant (the tenant id is the key).
+/// </summary>
+public class BusinessSettings : ITenantOwned, IUpdatedAudit
+{
+    public Guid TenantId { get; set; }
     public string BusinessName { get; set; } = string.Empty;
+    /// <summary>Owner / contact person printed under the name, e.g. "Pinkal Mewada".</summary>
+    public string? OwnerName { get; set; }
+    /// <summary>Short line about the business, e.g. "Furniture &amp; Interior Works".</summary>
+    public string? Tagline { get; set; }
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
@@ -53,8 +76,10 @@ public class BusinessSettings : IUpdatedAudit
 /// The counter is incremented inside the same database transaction as the record it
 /// numbers, so a failed save does not "use up" a number and two users can never get the same one.
 /// </summary>
-public class DocumentCounter
+public class DocumentCounter : ITenantOwned
 {
+    /// <summary>Each tenant has its own counters, so every business starts at C-00001, INV-000001…</summary>
+    public Guid TenantId { get; set; }
     public DocumentType DocumentType { get; set; }
     public string Prefix { get; set; } = string.Empty;
     public long NextNumber { get; set; } = 1;

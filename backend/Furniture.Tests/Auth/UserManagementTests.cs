@@ -102,7 +102,7 @@ public sealed class UserManagementTests(ApiFactory factory)
     public async Task The_last_active_admin_cannot_be_deactivated_or_demoted()
     {
         var lastAdmin = await factory.CreateUserAsync(Roles.Admin);
-        using var scope = factory.Services.CreateScope();
+        using var scope = factory.CreateTenantScope();
         var users = scope.ServiceProvider.GetRequiredService<IUserAdminService>();
 
         // Temporarily deactivate every other admin so lastAdmin really is the last one.

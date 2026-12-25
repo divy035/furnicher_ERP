@@ -26,6 +26,8 @@ public static class DependencyInjection
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditingSaveChangesInterceptor>();
+        // The current request's business (tenant); read by every database query.
+        services.AddScoped<ITenantContext, TenantContext>();
 
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
         {
@@ -46,6 +48,10 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString, sql =>
                 sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName));
             options.AddInterceptors(serviceProvider.GetRequiredService<AuditingSaveChangesInterceptor>());
+            // Every tenant table has the same filter, so a required navigation (e.g. Sale → Customer)
+            // can never point into another tenant: EF's generic warning about this does not apply.
+            options.ConfigureWarnings(w => w.Ignore(
+                Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
         });
 
         // /api/v1/health now also checks that the database can be reached.
@@ -74,8 +80,10 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<AppDbContext>();
 
         services.AddScoped<TokenService>();
+        services.AddScoped<RefreshTokenCleanup>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<ITenantAdminService, TenantAdminService>();
         services.AddScoped<IAuditLogger, AuditLogger>();
 
         // Business workflows (Phase 3+).
@@ -90,6 +98,8 @@ public static class DependencyInjection
         services.AddScoped<ISaleService, SaleService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IQuotationService, QuotationService>();
+        services.AddScoped<IBusinessProfileService, BusinessProfileService>();
 
         return services;
     }

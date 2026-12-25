@@ -48,8 +48,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = useCallback(async (userName: string, password: string) => {
-    const session = await authApi.login(userName, password)
+  const login = useCallback(async (userName: string, password: string, tenantCode?: string) => {
+    const session = await authApi.login(userName, password, tenantCode)
     setState({ status: 'authenticated', user: session.user })
   }, [])
 

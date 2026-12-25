@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './auth/ProtectedRoute'
+import { useIsSuperAdmin } from './auth/useAuth'
 import { AppLayout } from './components/AppLayout'
 import { AdjustmentFormPage } from './pages/customers/AdjustmentFormPage'
 import { CustomerDetailPage } from './pages/customers/CustomerDetailPage'
@@ -15,6 +16,11 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PaymentDetailPage } from './pages/payments/PaymentDetailPage'
 import { PaymentsPage } from './pages/payments/PaymentsPage'
+import { TenantsPage } from './pages/platform/TenantsPage'
+import { QuotationDetailPage } from './pages/quotations/QuotationDetailPage'
+import { QuotationFormPage } from './pages/quotations/QuotationFormPage'
+import { QuotationsPage } from './pages/quotations/QuotationsPage'
+import { BusinessSettingsPage } from './pages/settings/BusinessSettingsPage'
 import { OutstandingReport } from './pages/reports/OutstandingReport'
 import { ReceiptsReport } from './pages/reports/ReceiptsReport'
 import { ReportsLayout } from './pages/reports/ReportsLayout'
@@ -46,9 +52,20 @@ import { SalesPage } from './pages/sales/SalesPage'
  *   /payments                        the receipt list
  *   /payments/:id                    one receipt (print, reverse for Admin)
  *
+ *   /quotations                      the quotation (estimate) list
+ *   /quotations/new                  make a quotation (size in inches → Sq. Ft. → amount)
+ *   /quotations/:id                  one quotation, printable like the business's letterhead
+ *   /quotations/:id/edit             change a quotation (it never touches khata or stock)
+ *   /settings                        business details printed on quotations (Admin edits)
+ *
  *   /reports/outstanding             who owes money
  *   /reports/sales                   sales per day or month
  *   /reports/receipts                money received per day or month
+ *
+ *   /platform/tenants                Super Admin only: create / rename / switch off businesses (tenants)
+ *
+ * The platform Super Admin has no business, so every business screen sends them to /platform/tenants,
+ * and a business user who opens /platform/... sees "Page not found". The server enforces the same rules.
  *
  * What a Staff user may NOT do (cancel an invoice, reverse a payment, adjust stock or the khata, see cost
  * prices, download CSV) is hidden here, but the real protection is the server, which checks the role on every request.
@@ -60,32 +77,46 @@ export function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/customers" replace />} />
+          <Route index element={<HomeRedirect />} />
 
-          <Route path="customers" element={<CustomersPage />} />
-          <Route path="customers/new" element={<CustomerFormPage />} />
-          <Route path="customers/:customerId" element={<CustomerDetailPage />} />
-          <Route path="customers/:customerId/edit" element={<CustomerFormPage />} />
-          <Route path="customers/:customerId/sale" element={<SaleFormPage />} />
-          <Route path="customers/:customerId/payment" element={<PaymentFormPage />} />
-          <Route path="customers/:customerId/adjustment" element={<AdjustmentFormPage />} />
+          <Route path="platform" element={<SuperAdminOnly />}>
+            <Route index element={<Navigate to="tenants" replace />} />
+            <Route path="tenants" element={<TenantsPage />} />
+          </Route>
 
-          <Route path="items" element={<ItemsPage />} />
-          <Route path="items/new" element={<ItemFormPage />} />
-          <Route path="items/categories" element={<CategoriesPage />} />
-          <Route path="items/:itemId" element={<ItemDetailPage />} />
-          <Route path="items/:itemId/edit" element={<ItemFormPage />} />
+          <Route element={<BusinessOnly />}>
+            <Route path="customers" element={<CustomersPage />} />
+            <Route path="customers/new" element={<CustomerFormPage />} />
+            <Route path="customers/:customerId" element={<CustomerDetailPage />} />
+            <Route path="customers/:customerId/edit" element={<CustomerFormPage />} />
+            <Route path="customers/:customerId/sale" element={<SaleFormPage />} />
+            <Route path="customers/:customerId/payment" element={<PaymentFormPage />} />
+            <Route path="customers/:customerId/adjustment" element={<AdjustmentFormPage />} />
 
-          <Route path="sales" element={<SalesPage />} />
-          <Route path="sales/:saleId" element={<SaleDetailPage />} />
-          <Route path="payments" element={<PaymentsPage />} />
-          <Route path="payments/:paymentId" element={<PaymentDetailPage />} />
+            <Route path="items" element={<ItemsPage />} />
+            <Route path="items/new" element={<ItemFormPage />} />
+            <Route path="items/categories" element={<CategoriesPage />} />
+            <Route path="items/:itemId" element={<ItemDetailPage />} />
+            <Route path="items/:itemId/edit" element={<ItemFormPage />} />
 
-          <Route path="reports" element={<ReportsLayout />}>
-            <Route index element={<Navigate to="outstanding" replace />} />
-            <Route path="outstanding" element={<OutstandingReport />} />
-            <Route path="sales" element={<SalesReport />} />
-            <Route path="receipts" element={<ReceiptsReport />} />
+            <Route path="sales" element={<SalesPage />} />
+            <Route path="sales/:saleId" element={<SaleDetailPage />} />
+            <Route path="payments" element={<PaymentsPage />} />
+            <Route path="payments/:paymentId" element={<PaymentDetailPage />} />
+
+            <Route path="quotations" element={<QuotationsPage />} />
+            <Route path="quotations/new" element={<QuotationFormPage />} />
+            <Route path="quotations/:quotationId" element={<QuotationDetailPage />} />
+            <Route path="quotations/:quotationId/edit" element={<QuotationFormPage />} />
+
+            <Route path="settings" element={<BusinessSettingsPage />} />
+
+            <Route path="reports" element={<ReportsLayout />}>
+              <Route index element={<Navigate to="outstanding" replace />} />
+              <Route path="outstanding" element={<OutstandingReport />} />
+              <Route path="sales" element={<SalesReport />} />
+              <Route path="receipts" element={<ReceiptsReport />} />
+            </Route>
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />
@@ -93,4 +124,19 @@ export function App() {
       </Route>
     </Routes>
   )
+}
+
+/** After login: business users start at Customers / Khata, the Super Admin at the business list. */
+function HomeRedirect() {
+  return <Navigate to={useIsSuperAdmin() ? '/platform/tenants' : '/customers'} replace />
+}
+
+/** Business screens. The Super Admin has no business data, so they are sent to their own screen. */
+function BusinessOnly() {
+  return useIsSuperAdmin() ? <Navigate to="/platform/tenants" replace /> : <Outlet />
+}
+
+/** Platform screens: only for the Super Admin (others see "Page not found", like an unknown URL). */
+function SuperAdminOnly() {
+  return useIsSuperAdmin() ? <Outlet /> : <NotFoundPage />
 }

@@ -30,6 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The development settings (LocalDB connection, sample-data switch) are never part of a published release. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Furniture.Application\Furniture.Application.csproj" />
     <ProjectReference Include="..\Furniture.Infrastructure\Furniture.Infrastructure.csproj" />
   </ItemGroup>

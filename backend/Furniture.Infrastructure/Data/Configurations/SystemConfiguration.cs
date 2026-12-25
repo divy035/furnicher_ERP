@@ -25,6 +25,7 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.HasIndex(x => x.OccurredAtUtc);
         b.HasIndex(x => new { x.EntityType, x.EntityId });
         b.HasIndex(x => x.UserId);
+        b.HasIndex(x => x.TenantId);
     }
 }
 
@@ -32,12 +33,13 @@ internal sealed class BusinessSettingsConfiguration : IEntityTypeConfiguration<B
 {
     public void Configure(EntityTypeBuilder<BusinessSettings> b)
     {
-        b.ToTable("BusinessSettings", t =>
-            t.HasCheckConstraint("CK_BusinessSettings_SingleRow", $"[Id] = {BusinessSettings.SingletonId}"));
-
-        b.HasKey(x => x.Id);
-        b.Property(x => x.Id).ValueGeneratedNever();
+        // One row per tenant: the tenant id IS the key. The row is created together with the tenant.
+        b.ToTable("BusinessSettings");
+        b.HasKey(x => x.TenantId);
+        b.Property(x => x.TenantId).ValueGeneratedNever();
         b.Property(x => x.BusinessName).HasMaxLength(200).IsRequired();
+        b.Property(x => x.OwnerName).HasMaxLength(200);
+        b.Property(x => x.Tagline).HasMaxLength(200);
         b.Property(x => x.Address).HasMaxLength(500);
         b.Property(x => x.Phone).HasMaxLength(20);
         b.Property(x => x.Email).HasMaxLength(256);
@@ -46,18 +48,7 @@ internal sealed class BusinessSettingsConfiguration : IEntityTypeConfiguration<B
 
         b.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
-
-        // The single settings row. This is required configuration (all environments),
-        // not demo data. The business name is changed from the Settings screen later.
-        b.HasData(new BusinessSettings
-        {
-            Id = BusinessSettings.SingletonId,
-            BusinessName = "My Furniture Business",
-            CurrencyCode = Money.CurrencyCode,
-            AllowNegativeStock = false,
-            AllowAdvancePayments = true,
-            TaxEnabled = false
-        });
+        // No seed row any more: each tenant's settings row is created with the tenant (TenantSetup).
     }
 }
 
@@ -68,15 +59,24 @@ internal sealed class DocumentCounterConfiguration : IEntityTypeConfiguration<Do
         b.ToTable("DocumentCounters", t =>
             t.HasCheckConstraint("CK_DocumentCounters_NextNumber_Positive", "[NextNumber] > 0"));
 
-        b.HasKey(x => x.DocumentType);
+        // Each tenant has its own set of counters (created with the tenant, see TenantSetup).
+        b.HasKey(x => new { x.TenantId, x.DocumentType });
         b.Property(x => x.DocumentType).HasConversion<string>().HasMaxLength(ConfigurationHelpers.EnumLength);
         b.Property(x => x.Prefix).HasMaxLength(10).IsRequired();
+    }
+}
 
-        // Required counters (all environments), starting at 1.
-        b.HasData(
-            new DocumentCounter { DocumentType = DocumentType.Customer, Prefix = "C-", NextNumber = 1, PadLength = 5 },
-            new DocumentCounter { DocumentType = DocumentType.SaleInvoice, Prefix = "INV-", NextNumber = 1, PadLength = 6 },
-            new DocumentCounter { DocumentType = DocumentType.PaymentReceipt, Prefix = "RCPT-", NextNumber = 1, PadLength = 6 },
-            new DocumentCounter { DocumentType = DocumentType.LedgerAdjustment, Prefix = "ADJ-", NextNumber = 1, PadLength = 6 });
+internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
+{
+    public void Configure(EntityTypeBuilder<Tenant> b)
+    {
+        b.ToTable("Tenants");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Code).HasMaxLength(30).IsRequired();
+        b.HasIndex(x => x.Code).IsUnique(); // the login code identifies exactly one business
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+
+        b.HasCreatedByUser();
+        b.HasUpdatedByUser();
     }
 }

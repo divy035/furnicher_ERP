@@ -33,6 +33,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             {
                 ["ConnectionStrings:DefaultConnection"] = TestConnectionString,
                 ["Seed:DevelopmentData"] = "false",
+                // The daily housekeeping job must not delete rows that tests create on purpose (it has its own test).
+                ["Maintenance:RefreshTokenCleanup"] = "false",
                 // A throw-away key that exists only for the test run.
                 ["Jwt:SigningKey"] = "test-only-signing-key-" + Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
                 // High limits so normal tests are never throttled; the rate-limit test lowers them.
@@ -58,13 +60,51 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
+
+        // The business every test works in (created exactly like the app creates tenants).
+        var tenant = TenantSetup.AddTenant(db, TestTenantCode, "Test Furniture Business");
+        await db.SaveChangesAsync();
+        TestTenantId = tenant.Id;
     }
 
-    /// <summary>A fresh DbContext (its own scope) for arranging/inspecting data in tests.</summary>
-    public (IServiceScope Scope, AppDbContext Db) CreateDbContext()
+    /// <summary>Business code of the tenant all tests use (unless a test makes its own).</summary>
+    public const string TestTenantCode = "test";
+    public Guid TestTenantId { get; private set; }
+
+    /// <summary>
+    /// A fresh DbContext (its own scope) for arranging/inspecting data in tests. It works inside
+    /// the test tenant (or the given one), exactly like a request of a logged-in user of that business.
+    /// </summary>
+    public (IServiceScope Scope, AppDbContext Db) CreateDbContext(Guid? tenantId = null)
+    {
+        var scope = CreateTenantScope(tenantId);
+        return (scope, scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>A DI scope that works inside the test tenant (or the given one), like a logged-in request.</summary>
+    public IServiceScope CreateTenantScope(Guid? tenantId = null, string? tenantCode = null)
     {
         var scope = Services.CreateScope();
-        return (scope, scope.ServiceProvider.GetRequiredService<AppDbContext>());
+        scope.ServiceProvider.GetRequiredService<Furniture.Application.Interfaces.ITenantContext>()
+            .Set(tenantId ?? TestTenantId, tenantCode ?? TestTenantCode);
+        return scope;
+    }
+
+    private TestUser? superAdmin;
+
+    /// <summary>The platform Super Admin (no business). Only one can exist, so it is created once per test run.</summary>
+    public async Task<TestUser> GetSuperAdminAsync()
+    {
+        if (superAdmin is null)
+        {
+            using var scope = Services.CreateScope(); // no tenant: the Super Admin belongs to no business
+            var tenants = scope.ServiceProvider.GetRequiredService<Furniture.Application.Interfaces.ITenantAdminService>();
+            var created = await tenants.CreateInitialSuperAdminAsync("platform-owner", "Platform Owner",
+                AuthTestHelpers.DefaultPassword, CancellationToken.None);
+            superAdmin = new TestUser(created.Id, created.UserName, AuthTestHelpers.DefaultPassword,
+                Furniture.Application.Common.Roles.SuperAdmin, TenantCode: null);
+        }
+        return superAdmin;
     }
 
     Task IAsyncLifetime.DisposeAsync() => base.DisposeAsync().AsTask();

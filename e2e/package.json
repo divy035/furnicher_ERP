@@ -1,0 +1,14 @@
+{
+  "name": "furniture-khata-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "End-to-end tests: a real browser against a real production-like server and a throw-away database. Run them with ..\\run-e2e.ps1 (it sets everything up and cleans up).",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.10.0"
+  }
+}

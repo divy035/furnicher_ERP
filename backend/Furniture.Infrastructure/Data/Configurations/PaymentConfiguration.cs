@@ -19,7 +19,7 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         b.HasKey(x => x.Id);
         b.Property(x => x.ReceiptNumber).HasMaxLength(30).IsRequired();
-        b.HasIndex(x => x.ReceiptNumber).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.ReceiptNumber }).IsUnique().HasDatabaseName("IX_Payments_ReceiptNumber");
         b.Property(x => x.Mode).HasConversion<string>().HasMaxLength(ConfigurationHelpers.EnumLength);
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(ConfigurationHelpers.EnumLength);
         b.Property(x => x.ReferenceNumber).HasMaxLength(100);

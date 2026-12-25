@@ -1,11 +1,30 @@
 // Shapes of the API responses the screens use. They mirror the C# DTOs (JSON uses camelCase, enums are text).
 
+/** The business (tenant) a user belongs to. */
+export interface TenantSummary {
+  id: string
+  code: string
+  name: string
+}
+
 export interface UserSummary {
   id: string
   userName: string
   fullName: string
-  /** "Admin" or "Staff". */
+  /** "Admin" or "Staff" — or "SuperAdmin" for the platform owner, who has no business. */
   roles: string[]
+  /** The user's business; null/absent only for the Super Admin. */
+  tenant?: TenantSummary | null
+}
+
+/** One business on the platform (Super Admin screen). */
+export interface TenantResponse {
+  id: string
+  code: string
+  name: string
+  isActive: boolean
+  userCount: number
+  createdAtUtc: string
 }
 
 export interface LoginResponse {
@@ -349,5 +368,57 @@ export interface ReceiptsReportResponse {
     byMode: Array<{ mode: PaymentMode; paymentCount: number; amount: number }>
   }
   rows: ReceiptsReportRow[]
+}
+
+// ------------------------------------------------------------------ quotations and business details
+
+export interface QuotationListItem {
+  id: string
+  quotationNumber: string
+  quotationDate: string
+  toName: string
+  toAddress: string | null
+  lineCount: number
+  grandTotal: number
+}
+
+export interface QuotationLineResponse {
+  lineNumber: number
+  description: string
+  lengthInch: number
+  widthInch: number
+  /** null = flat work: Sq. Ft. is L × W ÷ 144. */
+  depthInch: number | null
+  nangs: number
+  sqFt: number
+  rate: number
+  amount: number
+}
+
+export interface QuotationResponse {
+  id: string
+  quotationNumber: string
+  quotationDate: string
+  toName: string
+  toAddress: string | null
+  toPhone: string | null
+  lines: QuotationLineResponse[]
+  grandTotal: number
+  terms: string | null
+  createdAtUtc: string
+  createdBy: string | null
+  updatedAtUtc: string | null
+  updatedBy: string | null
+}
+
+export interface BusinessProfile {
+  businessName: string
+  ownerName: string | null
+  tagline: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  gstNumber: string | null
+  updatedAtUtc: string | null
 }
 

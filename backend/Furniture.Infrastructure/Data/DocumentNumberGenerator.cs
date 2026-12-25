@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Furniture.Infrastructure.Data;
 
 /// <summary>
-/// Hands out the next human-readable number (C-00001, INV-000001, RCPT-000001).
+/// Hands out the next human-readable number (C-00001, INV-000001, RCPT-000001) of the CURRENT tenant.
+/// Every business has its own counters, so each starts at 1.
 ///
 /// How it stays unique when many users save at the same moment:
 ///   One SQL statement increments the counter AND returns the old value
@@ -14,7 +15,7 @@ namespace Furniture.Infrastructure.Data;
 ///   returned to the counter — no gaps, no duplicates.
 ///
 /// MUST be called inside a transaction (db.Database.BeginTransactionAsync).
-/// Used by customers now; invoices (Phase 6) and receipts (Phase 7) will reuse it.
+/// Raw SQL is not covered by the tenant query filter, so the tenant is added to the WHERE here explicitly.
 /// </summary>
 public sealed class DocumentNumberGenerator(AppDbContext db)
 {
@@ -25,6 +26,8 @@ public sealed class DocumentNumberGenerator(AppDbContext db)
             throw new InvalidOperationException(
                 "Document numbers must be generated inside a database transaction.");
         }
+        var tenantId = db.CurrentTenantId
+            ?? throw new InvalidOperationException("Document numbers need a business (tenant).");
 
         var typeName = type.ToString();
 
@@ -33,11 +36,11 @@ public sealed class DocumentNumberGenerator(AppDbContext db)
             UPDATE [DocumentCounters]
             SET [NextNumber] = [NextNumber] + 1
             OUTPUT deleted.[NextNumber] AS [Number], inserted.[Prefix] AS [Prefix], inserted.[PadLength] AS [PadLength]
-            WHERE [DocumentType] = {typeName}
+            WHERE [TenantId] = {tenantId} AND [DocumentType] = {typeName}
             """).ToListAsync(cancellationToken);
 
         var row = rows.SingleOrDefault()
-            ?? throw new InvalidOperationException($"Document counter '{typeName}' is missing from the database.");
+            ?? throw new InvalidOperationException($"Document counter '{typeName}' is missing for this business.");
 
         return row.Prefix + row.Number.ToString().PadLeft(row.PadLength, '0');
     }

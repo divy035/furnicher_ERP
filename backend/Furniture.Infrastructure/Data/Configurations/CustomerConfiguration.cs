@@ -17,7 +17,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         b.HasKey(x => x.Id);
 
         b.Property(x => x.Code).HasMaxLength(20).IsRequired();
-        b.HasIndex(x => x.Code).IsUnique(); // no two customers can share a code
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasDatabaseName("IX_Customers_Code"); // no two customers can share a code
 
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.Property(x => x.Phone).HasMaxLength(20).IsRequired();

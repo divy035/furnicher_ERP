@@ -57,16 +57,38 @@ dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String($bytes)) --p
 Check it is set (this shows the name only): `dotnet user-secrets list --project backend\Furniture.Api`.
 In production, set the environment variable `Jwt__SigningKey` instead.
 
-## 3b. Create the first administrator (once per database)
+## 3b. Create the first users (once per database)
+
+The app is **multi-tenant**: one installation serves several businesses. Each business has a short
+**business code** (e.g. `main`, `om-interior`) that its users type on the login page, and sees
+only its own customers, items, invoices, quotations, settings and users.
+
+**The Super Admin (platform owner, one per installation).** Logs in with an EMPTY business code
+and can only create, rename and switch off businesses (menu "Businesses"). Never sees any business data.
 
 ```powershell
-dotnet run --project backend\Furniture.Api -- create-admin --username owner --full-name "Shop Owner"
+dotnet run --project backend\Furniture.Api -- create-super-admin --username superadmin --full-name "Platform Owner"
+# or: & ".\create-super-admin.ps1"
 ```
 
-Type the password at the hidden prompt, twice. It must be at least 10 characters with an
-uppercase letter, a lowercase letter and a digit. The command refuses to run if an Admin
-already exists. After this, the Admin creates other users from the app or Swagger
-(`POST /api/v1/users`).
+**The first Admin of a business.** Either the Super Admin creates the business from the app
+(Businesses → New business, together with its first Admin), or from the command line:
+
+```powershell
+dotnet run --project backend\Furniture.Api -- create-admin --tenant main --business-name "My Shop" --username owner --full-name "Shop Owner"
+# or: & ".\create-admin.ps1" -Tenant main -BusinessName "My Shop"
+```
+
+`--tenant` defaults to `main`; the business is created if that code does not exist yet. The command
+refuses if that business already has an Admin.
+
+Both commands ask for the password at a hidden prompt, twice. It must be at least 10 characters with an
+uppercase letter, a lowercase letter and a digit. After this, each business's Admin creates its other
+users from the app or Swagger (`POST /api/v1/users`); those users belong to the same business.
+
+**Upgrading a database that existed before multi-tenancy:** the `AddMultiTenancy` migration moves all
+existing users and data into one business with the code **`main`** (named after the old business name).
+Existing users log in with business code `main`. Take a backup first (`backup-database.ps1`).
 
 ## 4. Run the API
 
@@ -138,6 +160,17 @@ npm test           # frontend tests
 npm run build      # production build into frontend\dist
 ```
 
+## 6c. Run the end-to-end tests and build a release (Phase 12)
+
+```powershell
+& "C:\Furnicher ERP\run-e2e.ps1"           # real browser + real production-mode server + throw-away database; ends with RESULT: ALL PASSED
+& "C:\Furnicher ERP\publish-release.ps1"   # builds release\furniture-khata (API + web app in one folder, checked)
+```
+
+To just **look at the finished app** with sample customers, invoices and receipts, run `& "C:\Furnicher ERP\run-demo.ps1"` in your own PowerShell window. It uses its own database `FurnitureBusiness_Demo` (kept between runs; `-Reset` wipes only that one), runs the release in production mode on `https://localhost:7443` with the .NET development certificate, opens the browser, and stops with Ctrl+C. Demo login: user `demo`, password `Demo@Khata2026` (demo only; never use this password for real data). It never touches `FurnitureBusiness_Dev`.
+
+`run-e2e.ps1` never touches `FurnitureBusiness_Dev`; it creates and deletes its own databases (`FurnitureBusiness_E2E`, `FurnitureBusiness_E2E_Restored`). Details: [../e2e/README.md](../e2e/README.md). To put the release on a real server (settings, `migrate`, first admin, upgrade, rollback): [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## 7. Configuration and secrets
 
 | File | Purpose | Contains secrets? |
@@ -158,3 +191,5 @@ Production connection string (environment variable; `__` means a nested setting)
 ```powershell
 $env:ConnectionStrings__DefaultConnection = "<production connection string>"
 ```
+
+All production settings (environment, URLs, host name, signing key, certificate, optional proxy) are listed in [DEPLOYMENT.md](DEPLOYMENT.md), section 5. In Production the program refuses to start with unsafe values.

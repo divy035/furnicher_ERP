@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -89,6 +90,14 @@ public static class SecurityExtensions
                 .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
                 .RequireAuthenticatedUser()
                 .RequireRole(Roles.Admin));
+            options.AddPolicy(Policies.SuperAdminOnly, policy => policy
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireRole(Roles.SuperAdmin));
+            options.AddPolicy(Policies.AnyUser, policy => policy
+                .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                .RequireAuthenticatedUser()
+                .RequireRole(Roles.Admin, Roles.Staff, Roles.SuperAdmin));
 
             // [Authorize] with no policy = StaffOrAdmin.
             options.DefaultPolicy = staffOrAdmin;
@@ -134,8 +143,8 @@ public static class SecurityExtensions
 
     private static RateLimitPartition<string> FixedWindowPerIp(HttpContext httpContext, string name, int limit, int windowSeconds)
     {
-        // NOTE: behind a reverse proxy, forwarded headers must be configured (Phase 12)
-        // so this is the real client IP, not the proxy's.
+        // NOTE: behind a reverse proxy, switch on ForwardedHeaders (Hosting/ReverseProxySupport.cs,
+        // docs/DEPLOYMENT.md) so this is the real client IP, not the proxy's.
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter($"{name}:{ip}", _ => new FixedWindowRateLimiterOptions
         {
@@ -154,7 +163,27 @@ public static class SecurityExtensions
     {
         var userId = context.Principal?.FindFirstValue(TokenService.ClaimNames.UserId);
         var stamp = context.Principal?.FindFirstValue(TokenService.ClaimNames.SecurityStamp);
-        var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
+        var tenantClaim = context.Principal?.FindFirstValue(TokenService.ClaimNames.TenantId);
+        var services = context.HttpContext.RequestServices;
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+
+        // MULTI-TENANCY: the request works in the business written in the (signed) token.
+        // The business must still exist and be active; then the user is looked up inside it,
+        // so a token can never be used against another business's data.
+        if (tenantClaim is not null)
+        {
+            var db = services.GetRequiredService<Furniture.Infrastructure.Data.AppDbContext>();
+            var tenant = Guid.TryParse(tenantClaim, out var tenantId)
+                ? await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
+                    .Select(t => new { t.Id, t.Code, t.IsActive }).SingleOrDefaultAsync()
+                : null;
+            if (tenant is null || !tenant.IsActive)
+            {
+                context.Fail("This business is not active. Please contact the administrator.");
+                return;
+            }
+            services.GetRequiredService<Furniture.Application.Interfaces.ITenantContext>().Set(tenant.Id, tenant.Code);
+        }
 
         var user = userId is null ? null : await userManager.FindByIdAsync(userId);
         if (user is null || !user.IsActive || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))

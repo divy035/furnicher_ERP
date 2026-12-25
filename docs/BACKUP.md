@@ -112,6 +112,17 @@ Both scripts were run on this machine against the development database and again
 
 The restored copies were deleted afterwards.
 
+### What was checked in Phase 12 (end-to-end, every time `run-e2e.ps1` runs)
+
+On a throw-away database filled by the real browser tests (customers, items, invoices, payments, reversals, 25 invoices and 25 receipts created at the same moment, and more):
+
+- `backup-database.ps1` made a backup and verified it (`CHECKSUM` and `RESTORE VERIFYONLY`);
+- `restore-database.ps1` restored it into a **new** database (`FurnitureBusiness_E2E_Restored`) and left the original alone;
+- **all 20 tables** had the same row count and the same row checksums in the original and the copy;
+- the program was started on the restored copy: the same admin could log in, and the API showed the same customers, items, invoices, receipts and the same report totals (outstanding, sales, receipts) as before the backup.
+
+This was done on SQL Server LocalDB. On a real SQL Server there are two more things to set up and test (the account that runs the script needs backup permission, and the SQL Server service account must be able to write into the backup folder); see [DEPLOYMENT.md](DEPLOYMENT.md), section 4. **Always make a backup before an upgrade** (DEPLOYMENT.md, section 8); it is also the rollback.
+
 ## 4. Who is responsible for what
 
 | Task | Owner |
@@ -120,10 +131,10 @@ The restored copies were deleted afterwards.
 | Check a restore once a month | Shop owner / person who set the system up |
 | Protect the backup files (private folder, no e-mail) | Everyone who can open them |
 | Decide how long old backups are kept | Shop owner. Accounting records are normally kept for several years; ask your accountant for the legal period. |
-| Production backups (automatic schedule, encrypted off-site copy) | Set up in Phase 12 |
+| Production backups (automatic schedule, encrypted off-site copy) | **Not set up yet.** Until then the owner (or the person named) runs the backup script daily and before every upgrade |
 
 ## 5. Not covered yet
 
-- **Automatic daily backups** (Windows Task Scheduler or SQL Server Agent) and **encryption of backup files** are part of production setup (Phase 12). Until then the backup is manual.
+- **Automatic daily backups** (Windows Task Scheduler or SQL Server Agent) and **encryption of backup files** are **still not set up** after Phase 12. Until then the backup is manual. When you set up a schedule, test it once (the task really ran, a new `.bak` file appeared, the script said it was verified) and keep a copy on another drive.
 - **Point-in-time recovery** (restoring to a minute before a mistake) needs the full recovery model and log backups. A small shop does not usually need this; a daily full backup plus the ledger reversal rules in the app are enough for now.
-- LocalDB is for development. A real shop deployment should use SQL Server Express/Standard on the shop computer or a server (Phase 12).
+- LocalDB is for development. A real shop deployment should use SQL Server Express/Standard on the shop computer or a server ([DEPLOYMENT.md](DEPLOYMENT.md)).

@@ -22,6 +22,11 @@ React + TypeScript + Vite. **Phase 9 (foundation):** login, logout, protected pa
 | `/sales/:id` | One invoice: lines, totals, Print | yes | **Cancel invoice** (with a reason) |
 | `/payments` | Receipt list: search, status, payment mode, dates, sort, pages (also per customer) | yes | |
 | `/payments/:id` | One receipt: amount, mode, the customer's balance now, Print | yes | **Reverse payment** (with a reason) |
+| `/quotations` | Quotation list: search (number or party), dates, sort, pages | yes | |
+| `/quotations/new`, `/quotations/:id/edit` | Item, size in inches (L × W × D), nangs, rate → Sq. Ft. and amount worked out live; terms | yes | |
+| `/quotations/:id` | The quotation on the business letterhead (QUOTATION bar, To/Date, table, Grand Total, amount in words, terms, signatory), Print / Save as PDF | yes | |
+| `/settings` | Business details printed on quotations (name, owner, mobile, tagline, address, GSTIN) | view only | **Edit** |
+| `/platform/tenants` | **Super Admin only** ("Businesses"): list of businesses with login code and user count; **New business** (with its first Admin), Edit name/code, Deactivate / Activate. Business users get "Page not found"; the Super Admin sees no business screens. | no | no |
 | `/reports/outstanding` | Who owes money (or paid in advance): kind, search, minimum amount, sort, pages, totals | yes | CSV download |
 | `/reports/sales` | Sales per day or month for a period (cancelled invoices shown separately) | yes | CSV download |
 | `/reports/receipts` | Money received per day or month, split by payment mode (reversed payments shown separately) | yes | CSV download |
@@ -42,7 +47,10 @@ npm install        # first time only
 npm run dev
 ```
 
-Open **http://localhost:5173** and log in with the Admin you created (`create-admin`, see SETUP.md).
+Open **http://localhost:5173** and log in with the Admin you created (`create-admin`, see SETUP.md):
+type the **business code** (e.g. `main`), user name and password. The Super Admin leaves the business code
+empty. A business can bookmark `http://localhost:5173/login?business=main` so the code is filled in
+automatically; nothing is stored in the browser.
 
 > Use **http://localhost:5173**, not `127.0.0.1` and not the API's port. The browser must see the app and the API as one site (see "Why a proxy" below).
 > Use Edge, Chrome or Firefox. Safari does not store the secure login cookie on plain `http://localhost`.

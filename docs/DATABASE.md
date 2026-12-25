@@ -27,7 +27,8 @@
                                               │  StockMovements  │                └────────────────┘
                                               └──────────────────┘
 
-Stand-alone: AuditLogs, BusinessSettings (exactly one row), DocumentCounters
+Tenants ◄── every business table above + BusinessSettings, DocumentCounters, AspNetUsers (TenantId)
+Stand-alone: AuditLogs (TenantId, no FK), BusinessSettings (one row per business), DocumentCounters (per business)
 ```
 
 | Table | Purpose | Key rules |
@@ -41,12 +42,22 @@ Stand-alone: AuditLogs, BusinessSettings (exactly one row), DocumentCounters
 | `ItemCategories` | Sofa, Bed, … | Name unique. |
 | `StockMovements` | Every stock change (+ in / − out) | Quantity ≠ 0. Immutable. Each sale line moves stock only once per movement type. |
 | `AuditLogs` | Who did what, and when | Immutable. Never stores secrets. No foreign key, so audit writes can never be blocked. |
-| `BusinessSettings` | Business profile and switches | A check constraint allows only one row (`Id = 1`). Defaults: negative stock **off**, advance payments **on**, tax **off**. |
-| `DocumentCounters` | Next number for customers, invoices and receipts | Starts at 1. Updated in the same transaction as the record it numbers, so numbers have no gaps and are never duplicated. |
+| `Tenants` | The businesses on this installation (multi-tenancy) | `Code` unique (the login "business code", 3–30 characters `a-z 0-9 -`). Deactivated, never deleted. Created by the Super Admin (or `create-admin --tenant`). |
+| `BusinessSettings` | Business profile and switches | The key is `TenantId`: exactly one row per business. Defaults: negative stock **off**, advance payments **on**, tax **off**. |
+| `DocumentCounters` | Next number for customers, invoices, receipts, adjustments and quotations | Key (`TenantId`, `DocumentType`): every business numbers from 1 (C-00001, INV-000001 …). Updated in the same transaction as the record it numbers, so numbers have no gaps and are never duplicated. |
 | `AspNet*` | Identity: users, roles, logins | `AspNetUsers` stores only password **hashes**, plus `FullName`, `IsActive` and lockout data. `AspNetRoles` is seeded with `Admin` and `Staff`. |
 | `RefreshTokens` | Login sessions (Phase 2) | Stores only the SHA-256 **hash** of each refresh token, which is unique. `FamilyId` groups the rotated tokens from one login. Revoked tokens are kept so reuse can be detected. |
 
-All primary keys are GUIDs, created by the app in sequential order so indexes stay fast. The exceptions are `BusinessSettings` (fixed `Id = 1`) and `DocumentCounters` (the key is the document type). Foreign keys use `NO ACTION`, so a parent row can never be deleted while other rows point to it.
+All primary keys are GUIDs, created by the app in sequential order so indexes stay fast. The exceptions are `BusinessSettings` (key `TenantId`) and `DocumentCounters` (key `TenantId` + document type). Foreign keys use `NO ACTION`, so a parent row can never be deleted while other rows point to it.
+
+## 1b. Multi-tenancy (one database, a `TenantId` on every business row)
+
+- Every business table (`Customers`, `LedgerEntries`, `Items`, `ItemCategories`, `StockMovements`, `Sales`, `SaleLines`, `Payments`, `Quotations`, `QuotationLines`, `BusinessSettings`, `DocumentCounters`) and `AspNetUsers` has a `TenantId` → `Tenants` (`NO ACTION`). The Super Admin is the only user with `TenantId = NULL`.
+- **Reading:** an EF Core global query filter `TenantId = <business of the logged-in user>` is applied to every one of those tables, so a query can never return another business's rows. The business comes from the `tenant_id` claim in the access token, checked on every request (the business must still exist and be active).
+- **Writing:** `AuditingSaveChangesInterceptor` stamps `TenantId` on new rows and refuses (exception) a row for another business, a change of `TenantId`, or a save without a business.
+- **Raw SQL** (number counters, stock update) does not see query filters, so it adds `AND TenantId = @tenantId` itself.
+- **Unique values are per business:** `IX_Customers_Code`, `IX_Items_Code`, `IX_ItemCategories_Name`, `IX_Sales_InvoiceNumber`, `IX_Payments_ReceiptNumber`, `IX_Quotations_QuotationNumber` and the user name index (`UserNameIndex` = `TenantId` + `NormalizedUserName`) all start with `TenantId`. Two businesses can both have C-00001 and a user called `owner`.
+- **Upgrade:** migration `AddMultiTenancy` puts all data that existed before into one business with code `main` (fixed id `7e5a1c00-0000-4000-8000-000000000001`, named after the old business name). Its `Down()` is deliberately not supported: restore the backup taken before the upgrade instead.
 
 ## 2. Money and ledger rules
 
@@ -140,11 +151,11 @@ Review the generated file before applying it. Never edit or delete a migration t
 
 | Data | Where | Environments |
 |---|---|---|
-| `BusinessSettings` row (Id 1, "My Furniture Business", INR) | Migration (`HasData`) | All. Required configuration. Rename it from Settings later. |
-| `DocumentCounters` (C-, INV-, RCPT-, ADJ-) | Migration (`HasData`; ADJ- added by `AddLedgerAdjustmentCounter`) | All. Required configuration. |
-| Roles `Admin`, `Staff` | Migration (`HasData`, migration `AddAuthentication`) | All. Required configuration. |
-| First administrator | `create-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
-| 5 categories + 3 sample items (codes start with `DEV-`, zero stock) | `DevelopmentDataSeeder` at startup | **Development only**, and only when `Seed:DevelopmentData` is `true` in `appsettings.Development.json` |
+| A business: `Tenants` row + its `BusinessSettings` row + its `DocumentCounters` (C-, INV-, RCPT-, ADJ-, QT-) | `TenantSetup.AddTenant`, when the Super Admin creates a business or `create-admin --tenant` runs | Per business, created together. |
+| Roles `Admin`, `Staff`, `SuperAdmin` | Migration (`HasData`) | All. Required configuration. |
+| Super Admin | `create-super-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
+| First administrator of a business | Super Admin screen, or `create-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
+| 5 categories + 3 sample items (codes start with `DEV-`, zero stock), in the oldest business only | `DevelopmentDataSeeder` at startup | **Development only**, and only when `Seed:DevelopmentData` is `true` in `appsettings.Development.json` |
 
 No customers, sales or payments are seeded. Those must go through the real workflows so the ledger stays correct.
 

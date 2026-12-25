@@ -11,7 +11,7 @@ internal sealed class ItemCategoryConfiguration : IEntityTypeConfiguration<ItemC
         b.ToTable("ItemCategories");
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
-        b.HasIndex(x => x.Name).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasDatabaseName("IX_ItemCategories_Name");
         b.HasCreatedByUser();
         b.HasUpdatedByUser();
     }
@@ -32,7 +32,7 @@ internal sealed class ItemConfiguration : IEntityTypeConfiguration<Item>
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Code).HasMaxLength(50).IsRequired();
-        b.HasIndex(x => x.Code).IsUnique(); // SKU must be unique
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasDatabaseName("IX_Items_Code"); // SKU must be unique
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
         b.HasIndex(x => x.Name);
         b.Property(x => x.Description).HasMaxLength(1000);

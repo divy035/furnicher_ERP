@@ -25,6 +25,54 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
     {
         RuleFor(x => x.UserName).NotEmpty().MaximumLength(256);
         RuleFor(x => x.Password).NotEmpty().MaximumLength(PasswordRules.MaxLength);
+        RuleFor(x => x.TenantCode).MaximumLength(TenantRules.CodeMaxLength);
+    }
+}
+
+/// <summary>Rules for tenant (business) codes and names.</summary>
+public static class TenantRules
+{
+    public const int CodeMinLength = 3;
+    public const int CodeMaxLength = 30;
+    public const int NameMaxLength = 200;
+
+    /// <summary>Stored form of a login code: trimmed, lower-case ("  OM-Interior " → "om-interior").</summary>
+    public static string NormalizeCode(string? code) => (code ?? string.Empty).Trim().ToLowerInvariant();
+
+    public static bool IsValidCode(string normalized) =>
+        normalized.Length is >= CodeMinLength and <= CodeMaxLength &&
+        System.Text.RegularExpressions.Regex.IsMatch(normalized, "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$");
+
+    public const string CodeHint = "Business code must be 3-30 characters: lower-case letters, digits and '-' (e.g. om-interior).";
+}
+
+public sealed class CreateTenantRequestValidator : AbstractValidator<DTOs.Tenants.CreateTenantRequest>
+{
+    public CreateTenantRequestValidator()
+    {
+        RuleFor(x => x.Code).Must(c => TenantRules.IsValidCode(TenantRules.NormalizeCode(c))).WithMessage(TenantRules.CodeHint);
+        RuleFor(x => x.Name).Cascade(CascadeMode.Stop)
+            .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Business name is required.")
+            .Must(n => !TextInput.HasControlCharacters(n)).WithMessage("Name contains invalid characters.")
+            .Must(n => TextInput.CleanLine(n)!.Length is >= 2 and <= TenantRules.NameMaxLength)
+                .WithMessage($"Business name must be 2-{TenantRules.NameMaxLength} characters.");
+        RuleFor(x => x.AdminUserName).NotEmpty().Length(3, 50)
+            .Matches("^[a-zA-Z0-9._-]+$").WithMessage("User name may contain only letters, digits, dot, dash and underscore.");
+        RuleFor(x => x.AdminFullName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.AdminPassword).StrongPassword();
+    }
+}
+
+public sealed class UpdateTenantRequestValidator : AbstractValidator<DTOs.Tenants.UpdateTenantRequest>
+{
+    public UpdateTenantRequestValidator()
+    {
+        RuleFor(x => x.Code).Must(c => TenantRules.IsValidCode(TenantRules.NormalizeCode(c))).WithMessage(TenantRules.CodeHint);
+        RuleFor(x => x.Name).Cascade(CascadeMode.Stop)
+            .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("Business name is required.")
+            .Must(n => !TextInput.HasControlCharacters(n)).WithMessage("Name contains invalid characters.")
+            .Must(n => TextInput.CleanLine(n)!.Length is >= 2 and <= TenantRules.NameMaxLength)
+                .WithMessage($"Business name must be 2-{TenantRules.NameMaxLength} characters.");
     }
 }
 

@@ -28,7 +28,11 @@ internal sealed class GlobalExceptionHandler(
         // that as a SqlException ("Operation cancelled by user"), not as an OperationCanceledException, so it
         // would be logged as a server error with a stack trace. Nobody is waiting for an answer, so it is not an
         // error. Only cancellation-type exceptions are treated this way: any other exception is still a real error.
-        if (httpContext.RequestAborted.IsCancellationRequested && exception is (OperationCanceledException or DbException))
+        // EF Core sometimes wraps that SqlException in an InvalidOperationException ("likely due to a transient
+        // failure"), so the inner exception is checked as well.
+        if (httpContext.RequestAborted.IsCancellationRequested &&
+            (exception is OperationCanceledException or DbException ||
+             exception is InvalidOperationException { InnerException: DbException }))
         {
             logger.LogInformation("Request cancelled by the client: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
             httpContext.Response.StatusCode = ClientClosedRequestStatusCode;

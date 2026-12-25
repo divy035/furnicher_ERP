@@ -1,13 +1,20 @@
 namespace Furniture.Application.DTOs.Auth;
 
-/// <summary>Login form.</summary>
-public sealed record LoginRequest(string UserName, string Password);
+/// <summary>
+/// Login form. <b>tenantCode</b> is the business code (e.g. "om-interior"). Leave it empty only
+/// for a Super Admin (platform) login.
+/// </summary>
+public sealed record LoginRequest(string UserName, string Password, string? TenantCode = null);
 
 /// <summary>What the client receives after login/refresh. The refresh token is NOT here — it is sent only as an HttpOnly cookie.</summary>
 public sealed record LoginResponse(string AccessToken, DateTime AccessTokenExpiresAtUtc, UserSummary User);
 
+/// <summary>The business a user belongs to (null for a Super Admin).</summary>
+public sealed record TenantSummary(Guid Id, string Code, string Name);
+
 /// <summary>The logged-in user's basic details.</summary>
-public sealed record UserSummary(Guid Id, string UserName, string FullName, IReadOnlyList<string> Roles);
+public sealed record UserSummary(Guid Id, string UserName, string FullName, IReadOnlyList<string> Roles,
+    TenantSummary? Tenant = null);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 

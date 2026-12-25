@@ -19,7 +19,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
 
         b.HasKey(x => x.Id);
         b.Property(x => x.InvoiceNumber).HasMaxLength(30).IsRequired();
-        b.HasIndex(x => x.InvoiceNumber).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.InvoiceNumber }).IsUnique().HasDatabaseName("IX_Sales_InvoiceNumber");
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(ConfigurationHelpers.EnumLength);
         b.Property(x => x.Notes).HasMaxLength(1000);
         b.Property(x => x.CancellationReason).HasMaxLength(500);

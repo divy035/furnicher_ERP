@@ -4,13 +4,15 @@ A simple, secure customer **khata / ledger** application for a furniture busines
 with items, sales, payments and reports. After login the user lands directly on the
 **Customers / Khata** screen — there is no dashboard.
 
-> Status: **Phase 11 (Items, sales, payments and reports UI) complete.** The backend (Phases 0–8) is
-> finished and tested: login with Admin/Staff roles, customers and the khata ledger, items and stock,
-> sales invoices, payments and receipts, reports with CSV export, API hardening, and database
-> backup/restore scripts. The frontend now has every daily screen: Customers / Khata (list, ledger,
-> sale and payment forms), Items and stock, Invoices and Receipts (with Admin cancel / reverse),
-> khata adjustments, and the Outstanding, Sales and Receipts reports with Admin-only CSV download,
-> for phone, tablet and desktop. Phase 12 (end-to-end tests and production readiness) is next.
+> Status: **Phase 12 (end-to-end testing and production readiness) — technical work complete.** The
+> backend (Phases 0–8) and every daily frontend screen (Phases 9–11) are finished and tested: login with
+> Admin/Staff roles, customers and the khata ledger, items and stock, sales invoices, payments and
+> receipts, reports with CSV export, API hardening, and database backup/restore scripts, for phone,
+> tablet and desktop. Phase 12 added a **one-program release** (the API also serves the web app on one
+> HTTPS address), production safety checks, deployment and rollback instructions, and a real-browser
+> end-to-end test run. **Before real data goes in:** the owner must approve the business assumptions,
+> and the first real deployment (certificate, domain, real SQL Server) still has to be done and checked —
+> see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 > See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the full phase plan and progress
 > checklist, and [docs/DATABASE.md](docs/DATABASE.md) for the database design.
 
@@ -37,7 +39,12 @@ FurnitureBusiness/
     Furniture.Infrastructure/    EF Core database, Identity storage, migrations
     Furniture.Tests/             Automated xUnit tests
   frontend/                      React + TypeScript + Vite app (login, customers, khata ledger, sale and payment forms)
-  docs/                          SETUP, API, DATABASE, SECURITY and BACKUP documentation
+  e2e/                           End-to-end tests (real browser, real production-mode server; see e2e/README.md)
+  docs/                          SETUP, API, DATABASE, SECURITY, BACKUP and DEPLOYMENT documentation
+  demo/                          Sample-data script used by run-demo.ps1 (no secrets)
+  run-demo.ps1                   One command: demo database + production-mode server + browser
+  publish-release.ps1            Builds the release folder to copy to the server (API + web app, checked)
+  run-e2e.ps1                    Runs all end-to-end tests on a throw-away database and cleans up
   backup-database.ps1            Makes and verifies a database backup (see docs/BACKUP.md)
   restore-database.ps1           Restores a backup into a NEW database by default
   .gitignore                     Keeps build output, backups and secrets out of Git
@@ -65,8 +72,10 @@ dotnet tool restore
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 dotnet ef database update --project backend\Furniture.Infrastructure --startup-project backend\Furniture.Api
 # once per machine: JWT signing key in user-secrets (see docs/SETUP.md §3a)
-# once per database: create the first admin
-dotnet run --project backend\Furniture.Api -- create-admin --username owner --full-name "Shop Owner"
+# once per database: the platform Super Admin (logs in with an EMPTY business code)
+dotnet run --project backend\Furniture.Api -- create-super-admin --username superadmin --full-name "Platform Owner"
+# and/or the first Admin of business "main" (logs in with business code "main")
+dotnet run --project backend\Furniture.Api -- create-admin --tenant main --username owner --full-name "Shop Owner"
 dotnet test backend\FurnitureBusiness.sln
 dotnet run --project backend\Furniture.Api --launch-profile https
 ```
@@ -83,3 +92,8 @@ npm run dev     # open http://localhost:5173 and log in
 - Swagger: https://localhost:7080/swagger
 - Health: https://localhost:7080/api/v1/health
 - Backup the database: `& "C:\Furnicher ERP\backup-database.ps1"` (see [docs/BACKUP.md](docs/BACKUP.md))
+- **See the finished app in your browser (one command):** `& "C:\Furnicher ERP\run-demo.ps1"`. It builds the release, makes a separate demo database with sample data, starts the server in production mode over HTTPS on one address and opens `https://localhost:7443`. Log in with user `demo`, password `Demo@Khata2026`. Stop with Ctrl+C. `-Reset` wipes the demo data and starts again.
+- Run all end-to-end tests: `& "C:\Furnicher ERP\run-e2e.ps1"` (see [e2e/README.md](e2e/README.md))
+- Build the release for a server: `& "C:\Furnicher ERP\publish-release.ps1"`, then follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+**Frontend and backend together:** while developing they are two programs (Vite on 5173 forwards `/api` to the API). In production there is only one: the release folder holds the API and the web app, and one HTTPS address serves both.

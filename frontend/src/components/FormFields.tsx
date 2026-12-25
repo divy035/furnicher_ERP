@@ -17,7 +17,7 @@ function describedBy(id: string, hint: string | undefined, error: string | undef
 interface TextFieldProps extends FieldShared {
   value: string
   onChange: (value: string) => void
-  type?: 'text' | 'email' | 'tel' | 'date'
+  type?: 'text' | 'email' | 'tel' | 'date' | 'password'
   inputMode?: 'text' | 'decimal' | 'numeric' | 'tel' | 'email'
   maxLength?: number
   /** Latest allowed value for a date box (a date in the future is not accepted by the server). */

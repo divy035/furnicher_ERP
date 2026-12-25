@@ -1,4 +1,5 @@
 using Furniture.Api.Extensions;
+using Furniture.Api.Hosting;
 using Furniture.Api.Middleware;
 using Furniture.Api.Services;
 using Furniture.Api.Setup;
@@ -33,6 +34,11 @@ builder.Services.AddApplication();                         // business layer: va
 builder.Services.AddInfrastructure(builder.Configuration); // database + Identity layer
 builder.Services.AddApiServices();                         // web layer: controllers, Swagger, errors, health
 builder.Services.AddApiSecurity();                         // JWT login, roles/policies, rate limiting
+builder.Services.AddReverseProxySupport();                 // optional (off by default): real client IP behind a proxy
+
+// Daily housekeeping: remove refresh-token rows that expired more than 30 days ago
+// (can be switched off with Maintenance:RefreshTokenCleanup=false).
+builder.Services.AddHostedService<RefreshTokenCleanupService>();
 
 // "Who is making this request?" — used to stamp CreatedBy/UpdatedBy and audit logs.
 builder.Services.AddHttpContextAccessor();
@@ -40,10 +46,37 @@ builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
 
 var app = builder.Build();
 
-// One-time setup command: create the first administrator, then exit (no web server starts).
+// One-time command-line commands: they do their job, then exit (no web server starts).
 if (args.Length > 0 && args[0] == CreateAdminCommand.Name)
 {
     Environment.ExitCode = await CreateAdminCommand.RunAsync(app.Services, args);
+    return;
+}
+if (args.Length > 0 && args[0] == CreateAdminCommand.SuperAdminName)
+{
+    Environment.ExitCode = await CreateAdminCommand.RunSuperAdminAsync(app.Services, args);
+    return;
+}
+if (args.Length > 0 && args[0] == MigrateCommand.Name)
+{
+    Environment.ExitCode = await MigrateCommand.RunAsync(app.Services);
+    return;
+}
+
+// Production safety check: refuse to start with unsafe or unfinished settings (see the class for the list).
+var configurationCheck = ProductionConfigurationValidator.Validate(app.Configuration, app.Environment);
+foreach (var warning in configurationCheck.Warnings)
+{
+    app.Logger.LogWarning("Configuration warning: {Warning}", warning);
+}
+if (configurationCheck.Errors.Count > 0)
+{
+    Console.Error.WriteLine("The server was NOT started because the production settings are not safe/complete:");
+    foreach (var error in configurationCheck.Errors)
+    {
+        Console.Error.WriteLine($"  - {error}");
+    }
+    Environment.ExitCode = 1;
     return;
 }
 
@@ -65,6 +98,12 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Seed:Developm
 // ---------------------------------------------------------------------------
 // 2) PIPELINE: every HTTP request passes through these steps, in order.
 // ---------------------------------------------------------------------------
+
+// Behind a trusted reverse proxy only (off by default): use the real client IP and "https" it reports.
+if (ReverseProxySupport.IsEnabled(app.Configuration))
+{
+    app.UseForwardedHeaders();
+}
 
 // Protective headers (nosniff, no framing, no caching of /api data) on every response, errors included.
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -90,6 +129,13 @@ else
 }
 
 app.UseHttpsRedirection();
+
+// Production: the API also serves the built web app from wwwroot (one site, one address).
+if (FrontendHosting.IsAvailable(app.Environment))
+{
+    app.Logger.LogInformation("Serving the web app from {WebRoot}", app.Environment.WebRootPath);
+    app.UseFrontend();
+}
 
 app.UseRateLimiter();     // reject floods early (login: per-IP limit)
 app.UseAuthentication();  // who is calling? (reads and validates the JWT)

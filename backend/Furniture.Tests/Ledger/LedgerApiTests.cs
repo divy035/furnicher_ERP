@@ -146,7 +146,7 @@ public sealed class LedgerApiTests(ApiFactory factory)
         var client = await ClientAsync(Roles.Staff);
         var customer = await CreateCustomerAsync(client, Due(500m, Today));
 
-        using var scope = factory.Services.CreateScope();
+        using var scope = factory.CreateTenantScope();
         var poster = scope.ServiceProvider.GetRequiredService<LedgerPoster>();
 
         // Policy ON (default): an ₹800 receipt against ₹500 due is allowed (₹300 advance).

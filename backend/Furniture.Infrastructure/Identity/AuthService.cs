@@ -1,6 +1,8 @@
 using Furniture.Application.Common;
 using Furniture.Application.DTOs.Auth;
 using Furniture.Application.Interfaces;
+using Furniture.Application.Validators;
+using Furniture.Domain.Entities;
 using Furniture.Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,7 @@ public sealed class AuthService(
     TokenService tokenService,
     IAuditLogger audit,
     ICurrentUser currentUser,
+    ITenantContext tenantContext,
     IOptions<JwtSettings> jwtOptions,
     TimeProvider clock,
     ILogger<AuthService> logger) : IAuthService
@@ -30,7 +33,33 @@ public sealed class AuthService(
 
     public async Task<AuthSession?> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
+        // 1) Which business? An empty code means a Super Admin (platform) login.
+        //    An unknown or deactivated business gets exactly the same answer and timing as a wrong password.
+        Tenant? tenant = null;
+        var code = TenantRules.NormalizeCode(request.TenantCode);
+        if (code.Length > 0)
+        {
+            tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Code == code, cancellationToken);
+            if (tenant is null || !tenant.IsActive)
+            {
+                userManager.PasswordHasher.VerifyHashedPassword(new ApplicationUser(), DummyPasswordHash.Value, request.Password);
+                await audit.LogAsync("Auth.LoginFailed",
+                    details: tenant is null ? "Unknown business code." : $"Business '{tenant.Code}' is deactivated.",
+                    cancellationToken: cancellationToken);
+                return null;
+            }
+        }
+
+        // 2) From here on, every look-up (user name, roles) happens inside that business only.
+        tenantContext.Set(tenant?.Id, tenant?.Code);
+
         var user = await userManager.FindByNameAsync(request.UserName.Trim());
+
+        // Without a business code only a Super Admin can log in.
+        if (user is not null && tenant is null && !await userManager.IsInRoleAsync(user, Roles.SuperAdmin))
+        {
+            user = null;
+        }
 
         if (user is null)
         {
@@ -97,6 +126,23 @@ public sealed class AuthService(
             return null;
         }
 
+        // Work inside the user's business (the refresh cookie itself carries no tenant).
+        var owner = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(u => u.Id == stored.UserId)
+            .Select(u => new { u.TenantId })
+            .SingleOrDefaultAsync(cancellationToken);
+        Tenant? tenant = null;
+        if (owner?.TenantId is { } tenantId)
+        {
+            tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == tenantId, cancellationToken);
+            if (tenant is null || !tenant.IsActive)
+            {
+                await RevokeFamilyAsync(stored.FamilyId, "Business deactivated", cancellationToken);
+                return null;
+            }
+        }
+        tenantContext.Set(tenant?.Id, tenant?.Code);
+
         var user = await userManager.FindByIdAsync(stored.UserId.ToString());
         if (user is null || !user.IsActive)
         {
@@ -153,8 +199,15 @@ public sealed class AuthService(
         var user = await userManager.FindByIdAsync(userId.ToString())
             ?? throw new NotFoundException("User not found.");
         var roles = await userManager.GetRolesAsync(user);
-        return new UserSummary(user.Id, user.UserName ?? string.Empty, user.FullName, roles.ToList());
+        return new UserSummary(user.Id, user.UserName ?? string.Empty, user.FullName, roles.ToList(),
+            await TenantSummaryAsync(user, cancellationToken));
     }
+
+    private async Task<TenantSummary?> TenantSummaryAsync(ApplicationUser user, CancellationToken cancellationToken) =>
+        user.TenantId is { } tenantId
+            ? await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
+                .Select(t => new TenantSummary(t.Id, t.Code, t.Name)).SingleOrDefaultAsync(cancellationToken)
+            : null;
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
     {
@@ -193,7 +246,8 @@ public sealed class AuthService(
         var settings = jwtOptions.Value;
         var now = clock.GetUtcNow().UtcDateTime;
         var roles = await userManager.GetRolesAsync(user);
-        var (accessToken, accessExpires) = tokenService.CreateAccessToken(user, roles);
+        var tenant = await TenantSummaryAsync(user, cancellationToken);
+        var (accessToken, accessExpires) = tokenService.CreateAccessToken(user, roles, tenant?.Code);
 
         var rawRefreshToken = TokenService.CreateRefreshToken();
         var entity = new RefreshToken
@@ -208,7 +262,7 @@ public sealed class AuthService(
         };
         db.RefreshTokens.Add(entity);
 
-        var summary = new UserSummary(user.Id, user.UserName ?? string.Empty, user.FullName, roles.ToList());
+        var summary = new UserSummary(user.Id, user.UserName ?? string.Empty, user.FullName, roles.ToList(), tenant);
         return (new AuthSession(accessToken, accessExpires, rawRefreshToken, entity.ExpiresAtUtc, summary), entity);
     }
 

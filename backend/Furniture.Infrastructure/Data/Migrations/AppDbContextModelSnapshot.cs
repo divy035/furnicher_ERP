@@ -52,6 +52,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<DateTime>("OccurredAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -63,6 +66,8 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("OccurredAtUtc");
 
+                    b.HasIndex("TenantId");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("EntityType", "EntityId");
@@ -72,8 +77,8 @@ namespace Furniture.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Furniture.Domain.Entities.BusinessSettings", b =>
                 {
-                    b.Property<int>("Id")
-                        .HasColumnType("int");
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Address")
                         .HasMaxLength(500)
@@ -103,9 +108,17 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("nvarchar(15)");
 
+                    b.Property<string>("OwnerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Tagline")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("TaxEnabled")
                         .HasColumnType("bit");
@@ -116,25 +129,11 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<Guid?>("UpdatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("Id");
+                    b.HasKey("TenantId");
 
                     b.HasIndex("UpdatedByUserId");
 
-                    b.ToTable("BusinessSettings", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_BusinessSettings_SingleRow", "[Id] = 1");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            AllowAdvancePayments = true,
-                            AllowNegativeStock = false,
-                            BusinessName = "My Furniture Business",
-                            CurrencyCode = "INR",
-                            TaxEnabled = false
-                        });
+                    b.ToTable("BusinessSettings", (string)null);
                 });
 
             modelBuilder.Entity("Furniture.Domain.Entities.Customer", b =>
@@ -185,6 +184,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -193,9 +195,6 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique();
-
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("Name");
@@ -203,6 +202,10 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.HasIndex("Phone");
 
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Customers_Code");
 
                     b.ToTable("Customers", null, t =>
                         {
@@ -214,6 +217,9 @@ namespace Furniture.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Furniture.Domain.Entities.DocumentCounter", b =>
                 {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("DocumentType")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -229,41 +235,11 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
-                    b.HasKey("DocumentType");
+                    b.HasKey("TenantId", "DocumentType");
 
                     b.ToTable("DocumentCounters", null, t =>
                         {
                             t.HasCheckConstraint("CK_DocumentCounters_NextNumber_Positive", "[NextNumber] > 0");
-                        });
-
-                    b.HasData(
-                        new
-                        {
-                            DocumentType = "Customer",
-                            NextNumber = 1L,
-                            PadLength = 5,
-                            Prefix = "C-"
-                        },
-                        new
-                        {
-                            DocumentType = "SaleInvoice",
-                            NextNumber = 1L,
-                            PadLength = 6,
-                            Prefix = "INV-"
-                        },
-                        new
-                        {
-                            DocumentType = "PaymentReceipt",
-                            NextNumber = 1L,
-                            PadLength = 6,
-                            Prefix = "RCPT-"
-                        },
-                        new
-                        {
-                            DocumentType = "LedgerAdjustment",
-                            NextNumber = 1L,
-                            PadLength = 6,
-                            Prefix = "ADJ-"
                         });
                 });
 
@@ -317,6 +293,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("TracksStock")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -337,14 +316,15 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("Code")
-                        .IsUnique();
-
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("Name");
 
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Items_Code");
 
                     b.ToTable("Items", null, t =>
                         {
@@ -378,6 +358,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -388,10 +371,11 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
-
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ItemCategories_Name");
 
                     b.ToTable("ItemCategories", (string)null);
                 });
@@ -455,6 +439,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<Guid?>("SaleId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
@@ -471,6 +458,8 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_LedgerEntries_ReversesEntry")
                         .HasFilter("[ReversesEntryId] IS NOT NULL");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("PaymentId", "EntryType")
                         .IsUnique()
@@ -551,6 +540,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -569,18 +561,161 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("PaymentDate");
 
-                    b.HasIndex("ReceiptNumber")
-                        .IsUnique();
-
                     b.HasIndex("ReversedByUserId");
 
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "ReceiptNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Payments_ReceiptNumber");
 
                     b.ToTable("Payments", null, t =>
                         {
                             t.HasCheckConstraint("CK_Payments_Amount_Positive", "[Amount] > 0");
 
                             t.HasCheckConstraint("CK_Payments_Reversal_HasReason", "[Status] <> 'Reversed' OR ([ReversedAtUtc] IS NOT NULL AND LEN(LTRIM(RTRIM(ISNULL([ReversalReason], '')))) > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.Quotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("QuotationDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("QuotationNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Terms")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("ToAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ToName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("ToPhone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("QuotationDate");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "QuotationNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Quotations_QuotationNumber");
+
+                    b.ToTable("Quotations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Quotations_GrandTotal_NonNegative", "[GrandTotal] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.QuotationLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("DepthInch")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("LengthInch")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Nangs")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("QuotationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("SqFt")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("WidthInch")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("QuotationId", "LineNumber")
+                        .IsUnique();
+
+                    b.ToTable("QuotationLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_QuotationLines_Amounts_NonNegative", "[SqFt] >= 0 AND [Rate] >= 0 AND [Amount] >= 0");
+
+                            t.HasCheckConstraint("CK_QuotationLines_LineNumber_Positive", "[LineNumber] > 0");
+
+                            t.HasCheckConstraint("CK_QuotationLines_Nangs_Positive", "[Nangs] > 0");
+
+                            t.HasCheckConstraint("CK_QuotationLines_Size_Positive", "[LengthInch] > 0 AND [WidthInch] > 0 AND ([DepthInch] IS NULL OR [DepthInch] > 0)");
                         });
                 });
 
@@ -645,6 +780,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -665,10 +803,11 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("InvoiceDate");
 
-                    b.HasIndex("InvoiceNumber")
-                        .IsUnique();
-
                     b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("TenantId", "InvoiceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Sales_InvoiceNumber");
 
                     b.ToTable("Sales", null, t =>
                         {
@@ -724,6 +863,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -738,6 +880,8 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("ItemId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("SaleId", "LineNumber")
                         .IsUnique();
@@ -791,11 +935,16 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<Guid?>("SaleLineId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("SaleId");
+
+                    b.HasIndex("TenantId");
 
                     b.HasIndex("ItemId", "MovementDate");
 
@@ -808,6 +957,49 @@ namespace Furniture.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_StockMovements_Quantity_NotZero", "[Quantity] <> 0");
                         });
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.Tenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("Tenants", (string)null);
                 });
 
             modelBuilder.Entity("Furniture.Infrastructure.Identity.ApplicationUser", b =>
@@ -867,6 +1059,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
 
@@ -879,7 +1074,7 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
-                    b.HasIndex("NormalizedUserName")
+                    b.HasIndex("TenantId", "NormalizedUserName")
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
@@ -977,6 +1172,13 @@ namespace Furniture.Infrastructure.Data.Migrations
                             ConcurrencyStamp = "9b0c3e64-1a1f-4d39-8a55-2f7d2e1c0a02",
                             Name = "Staff",
                             NormalizedName = "STAFF"
+                        },
+                        new
+                        {
+                            Id = new Guid("6f1c2b0e-4a57-4c2e-9d1a-0a6b1c9e7a03"),
+                            ConcurrencyStamp = "9b0c3e64-1a1f-4d39-8a55-2f7d2e1c0a03",
+                            Name = "SuperAdmin",
+                            NormalizedName = "SUPERADMIN"
                         });
                 });
 
@@ -1085,6 +1287,12 @@ namespace Furniture.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Furniture.Domain.Entities.BusinessSettings", b =>
                 {
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
@@ -1098,10 +1306,25 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.DocumentCounter", b =>
+                {
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Furniture.Domain.Entities.Item", b =>
@@ -1115,6 +1338,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
@@ -1130,6 +1359,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
@@ -1165,6 +1400,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasForeignKey("SaleId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Customer");
 
                     b.Navigation("Payment");
@@ -1192,12 +1433,59 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasForeignKey("ReversedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UpdatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.Quotation", b =>
+                {
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.QuotationLine", b =>
+                {
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Domain.Entities.Quotation", "Quotation")
+                        .WithMany("Lines")
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Quotation");
                 });
 
             modelBuilder.Entity("Furniture.Domain.Entities.Sale", b =>
@@ -1215,6 +1503,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.HasOne("Furniture.Domain.Entities.Customer", "Customer")
                         .WithMany("Sales")
                         .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1242,6 +1536,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.HasOne("Furniture.Domain.Entities.Sale", "Sale")
                         .WithMany("Lines")
                         .HasForeignKey("SaleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -1273,11 +1573,38 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasForeignKey("SaleLineId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Item");
 
                     b.Navigation("Sale");
 
                     b.Navigation("SaleLine");
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.Tenant", b =>
+                {
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Furniture.Infrastructure.Identity.ApplicationUser", b =>
+                {
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Furniture.Infrastructure.Identity.RefreshToken", b =>
@@ -1357,6 +1684,11 @@ namespace Furniture.Infrastructure.Data.Migrations
             modelBuilder.Entity("Furniture.Domain.Entities.ItemCategory", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.Quotation", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("Furniture.Domain.Entities.Sale", b =>

@@ -1035,6 +1035,92 @@ Tasks:
 - Backup restore has been verified.
 - Business owner approves workflows and accounting assumptions before live data is entered.
 
+#### Phase 12 completion notes (2026-12-09)
+
+**Status: the technical work is done and tested; the last acceptance check (owner approval) is a human step and is
+still OPEN.** No real business data should be entered until the owner has approved the workflows and
+accounting assumptions listed at the end of these notes.
+
+- **One program, one address.** In production `Furniture.Api` serves the API **and** the built web app from
+  `wwwroot` (`Hosting/FrontendHosting.cs`: unknown non-API page addresses return `index.html` so deep links
+  and reloads work; hashed asset files are cached for a year; unknown files are 404, never the web page).
+  This is the answer to "can frontend and backend be joined": yes. It also keeps the `SameSite=Strict`
+  refresh cookie working and means **no CORS is needed at all**. The plan said "restricted CORS": CORS is
+  switched off completely, which is stricter (checked: a page from another address gets no CORS permission).
+  In development nothing changes: the Vite server forwards `/api` to the API.
+- **Production safety (`Hosting/ProductionConfigurationValidator.cs`, plus the existing key checks):** in
+  Production the program **refuses to start** (plain message, says what to set) if the connection string or
+  Jwt key is still a placeholder, `AllowedHosts` is `*`, or `Seed:DevelopmentData` is on; it warns for LocalDB
+  and Debug/Trace logging. HTTPS redirection and HSTS are on outside Development; Swagger only in Development;
+  a strict page Content-Security-Policy (`default-src 'self'`, no inline script) covers the web app while the
+  API keeps `default-src 'none'`. `appsettings.Development.json`, `launchSettings.json` and debug files are
+  **not** in the published release (checked by `publish-release.ps1`). There are no development accounts
+  anywhere: users are only ever created by `create-admin` / the Admin; sample items exist only in Development.
+- **New commands/jobs:** `dotnet Furniture.Api.dll migrate` (applies migrations, safe to repeat, prints no
+  secrets); opt-in reverse-proxy support (`ForwardedHeaders__Enabled`, `__KnownProxies__n`, off by default,
+  never trusts all proxies); a daily job that deletes long-expired refresh tokens
+  (`Maintenance__RefreshTokenCleanup`, default on).
+- **Scripts:** `publish-release.ps1` (builds API + web app into one folder and checks the result, never
+  touches a database); `run-e2e.ps1` (the whole end-to-end run, cleans up after itself).
+- **Demo you can look at:** `run-demo.ps1` (with `demo/seed-demo.mjs`) starts the release in production mode over
+  HTTPS on `https://localhost:7443` against its own database `FurnitureBusiness_Demo` with sample data (5 customers,
+  6 items, 6 invoices, 5 receipts, one cancelled invoice, one reversed payment; total due ₹96,800.00, advance
+  ₹6,400.00) and opens the browser. The database is kept between runs; `-Reset` drops only that one. Tested twice
+  (existing database, and `-Reset` with seeding): the server was healthy, the numbers matched a hand calculation,
+  Edge screenshots of the customer list, a khata with a reversal, invoices and reports showed no console errors,
+  `FurnitureBusiness_Dev` was untouched, no temp files or environment variables were left behind. The demo admin
+  password is a demo-only value written in the script; it is never used by `publish-release.ps1`, `run-e2e.ps1`
+  or a real deployment.
+- **Docs:** new `docs/DEPLOYMENT.md` (server needs, settings table, migrate/create-admin, start, **upgrade and
+  rollback**, owner-approval list, tested/not-tested list) and `e2e/README.md`; `SETUP.md`, `SECURITY.md`,
+  `BACKUP.md` and `README.md` updated.
+- **End-to-end tests (`e2e/`, Playwright driving Microsoft Edge):** a real production-mode server over HTTPS
+  with a throw-away certificate and the throw-away database `FurnitureBusiness_E2E`. **66 browser tests**
+  (63 in the main run: production surface 12, auth and permissions 14, the whole shop flow through the
+  screens 8, validation and errors 11, concurrency 9, layout on phone/tablet/desktop 9; plus 3 rate-limit
+  tests with the real default limits) **and 22 PASS lines in the run summary** (release check, `migrate` twice,
+  `create-admin`, refusal to start with each of 4 unsafe settings, health, backup, restore, a row-count and
+  checksum comparison of **all 20 tables**, the restored copy started and compared through the API, server
+  log free of errors and secrets): `RESULT: ALL PASSED` (final run 2026-12-09).
+- **Concurrency (real server):** 25 invoices and 25 receipts created at the same moment got 25 different,
+  gap-free numbers; invoices and receipts racing on one customer kept the running balance exact; 10 identical
+  requests created exactly one record; 12 buyers for 5 pieces produced exactly 5 sales and stock 0; double
+  cancel / double reverse: one wins (200), one is refused (409).
+- **Backend/frontend suites:** backend **552/552** (was 474; +78: production settings, hosting, maintenance,
+  JSON error text), Release build 0 warnings / 0 errors, `dotnet list package --vulnerable
+  --include-transitive`: none; frontend **501/501**, `typecheck`, `lint` and `build` clean, `npm audit`: 0
+  vulnerabilities (frontend and e2e). **Mutation checks** (I broke the code on purpose and the tests
+  failed as they should): 7 production-hosting behaviours, the JSON error text, and the document-number
+  generation under concurrency.
+- **A real bug found by the e2e tests and fixed:** a request with malformed JSON got a 400 whose message
+  contained internal .NET type names (information leak). The server now says only "invalid JSON"
+  (`AllowInputFormatterExceptionMessages = false`; 11 new backend tests).
+- **Log noise muted:** handled duplicate-key races (idempotent retries) wrote `fail:` lines from Entity
+  Framework's own `Database.Command`/`Database.Update` loggers although the request succeeded correctly. Those
+  two categories are now off in `appsettings.json`; every real failure is still logged once by our exception
+  handler with a trace id (the e2e log check proves the log has no `fail:`/`crit:` lines after a full run).
+- **Test expectations I had to correct (program was right, my first assumption was wrong):** unknown customer
+  or item in a sale/payment is a 400 field error, not a 404; the lockout reply is identical to a normal wrong
+  password; an Admin cannot deactivate themselves (separate from the "last admin" rule); refresh without the
+  `X-CSRF` header is 400.
+- **How to run:** `& "C:\Furnicher ERP\run-e2e.ps1"` (all), `-Spec 03` (one file), `-Grep "words"`;
+  `& "C:\Furnicher ERP\publish-release.ps1"` (release folder). Deploy/rollback: `docs/DEPLOYMENT.md`.
+- **Not verified (honest list):** a **real HTTPS certificate, real domain name and HSTS** with them (HSTS makes
+  browsers refuse plain HTTP for a year, so check HTTPS first); **real SQL Server Express/Standard** (only
+  LocalDB was used) and the least-privilege database login described in DEPLOYMENT.md; running as a
+  **Windows service / scheduled task / IIS**, and behind a **reverse proxy** (the setting is unit-tested,
+  not run); **automatic and encrypted backups** are not set up (backups are still the manual, verified scripts);
+  browsers other than **Edge**, **real printing** and **Excel** opening the CSV files; the frontend still shows
+  the login page when a reload meets the rate limit (30 refresh calls a minute per IP; from Phase 11); database
+  administrators can still change data with SQL directly (the app blocks it, the database does not). Separate
+  from the code: `launchSettings.json` (a development file, not published) contains a real person's name and
+  user name in its `create-admin` profile; change it if the repository will be shared.
+- **Still needs the owner (do not enter live data before this):** approval of the business defaults that
+  were assumed, not confirmed: **no tax/GST**; **a payment applies to the customer's whole khata** (not one
+  invoice); **one continuous number series** (`INV-000001`, `RCPT-000001`); the server **accepts advance
+  payments**; cancel/reverse adds a reversal entry and deletes nothing; dates are the Indian business date.
+  Also decide who is Admin and who is Staff, who takes backups, and where copies are kept.
+
 ---
 
 ## 8. API conventions
@@ -1100,7 +1186,45 @@ Update this checklist as each phase is completed:
 - [x] Phase 9 — Frontend foundation *(completed 2026-12-08; see Phase 9 completion notes)*
 - [x] Phase 10 — Customer khata and ledger UI *(completed 2026-12-08; see Phase 10 completion notes)*
 - [x] Phase 11 — Items, sales, payments, reports UI *(completed 2026-12-09; see Phase 11 completion notes)*
-- [ ] Phase 12 — End-to-end and production readiness
+- [x] Phase 12 — End-to-end and production readiness *(technical work and tests completed 2026-12-09; see Phase 12 completion notes. **Still open: the business owner's approval of workflows and accounting assumptions, and the first real deployment (certificate, domain, real SQL Server). Do not enter live data before that.**)*
+- [x] Extra — Quotations + business details *(added 2026-12-17 on request; see notes below)*
+- [x] Extra — Multi-tenancy (businesses, Super Admin, business code login) *(added 2026-12-17 on request; see notes below)*
+
+### Extra feature — Quotations (added 2026-12-17)
+
+Requested by the business, modelled on their own "OM INTERIOR" quotation PDF.
+
+- **Formula (server: `Furniture.Domain/Quotations/QuotationMath.cs`; live preview: `frontend/src/lib/quotationMath.ts`):**
+  Sq. Ft. = L × W × D ÷ 1728 × Nangs (with depth) or L × W ÷ 144 × Nangs (without depth), rounded to 2 decimals;
+  Amount = rounded Sq. Ft. × Rate, rounded to the whole rupee (half away from zero); Grand total = Σ Amount.
+  Checked against the PDF: 54,545 + 1,09,081 + 62,475 + 9,426 = 2,35,527.
+- Numbers QT-000001… (gap-free counter). A quotation never touches the khata or stock, so it can be edited (PUT replaces the lines); it cannot be deleted. Create/edit are audited.
+- `GET/PUT /api/v1/settings/business` — business name, owner, mobile, tagline, address, email, GSTIN printed at the top. Everyone can read; only Admin can change.
+- Migration `AddQuotationsAndBusinessProfile` (additive only).
+- **Assumptions to confirm with the owner:** amount rounded to the whole rupee per line (as in the PDF); quotation date cannot be in the future; sizes up to 2 decimals; a quotation is not converted to an invoice automatically.
+
+### Extra feature — Multi-tenancy (added 2026-12-17)
+
+Requested: "create a business (tenant), then log in to it". Choices made by the user: **one database with a
+`TenantId` column**, businesses created from a **Super Admin screen**, login with **business code + user name +
+password**, existing data moved into the **first business**.
+
+- **Model:** new `Tenants` table (Code, Name, IsActive). Every business table, `BusinessSettings` (now one row per
+  business, key `TenantId`), `DocumentCounters` (key `TenantId` + type, so every business starts at C-00001) and
+  `AspNetUsers` carry `TenantId`. Unique codes/numbers/user names are unique **per business**.
+- **Isolation:** EF Core global query filters + `AuditingSaveChangesInterceptor` (stamps/guards `TenantId`) + explicit
+  `TenantId` in the two raw SQL statements. Access token carries `tenant_id`/`tenant_code`; every request checks the
+  business is still active, then finds the user inside it. See docs/DATABASE.md §1b and docs/SECURITY.md "Multi-tenancy".
+- **Super Admin:** new role `SuperAdmin`, no business. Created only by `create-super-admin` (once). Uses
+  `GET/POST /api/v1/tenants`, `GET/PUT /api/v1/tenants/{id}` (create a business together with its first Admin in
+  one transaction; rename; change code; deactivate/activate). Sees no business data (403).
+- **Frontend:** "Business code" box on the login page (pre-filled from `/login?business=<code>`, nothing stored in the
+  browser); business name in the header; Super Admin menu "Businesses" (`/platform/tenants`).
+- **Migration `AddMultiTenancy`** (hand-checked): moves existing data/users into business `main`; `Down()` not supported
+  (restore the backup instead). Applied to `FurnitureBusiness_Dev` on 2026-12-17 after a verified backup.
+- **Assumptions to confirm:** one Super Admin per installation; the Super Admin cannot open a business's data (no
+  "log in as"); business code is 3–30 characters `a-z 0-9 -` and can be changed (its users must then type the new
+  code); a deactivated business is never deleted; sample DEV items are seeded only into the oldest business.
 
 ---
 

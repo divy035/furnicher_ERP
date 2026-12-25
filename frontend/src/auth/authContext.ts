@@ -11,7 +11,7 @@ export interface AuthContextValue {
   status: AuthStatus
   user: UserSummary | null
   /** Throws ApiError when the login fails. */
-  login: (userName: string, password: string) => Promise<void>
+  login: (userName: string, password: string, tenantCode?: string) => Promise<void>
   logout: () => Promise<void>
 }
 

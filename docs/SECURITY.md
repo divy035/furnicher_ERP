@@ -7,7 +7,8 @@ This document tracks how each security requirement in the implementation plan is
 | 1 | Identity password hashing | **Done (Phase 2):** ASP.NET Core Identity v3 hashes (PBKDF2-HMAC-SHA512 with a random salt). A test checks the stored hash. |
 | 2 | Server-side validation | **Done (Phases 2–8):** FluentValidation runs on every request body and query (customers, items, sales, payments, reports, users). Identity password rules apply on top. Request bodies are limited to 1 MB. |
 | 3 | Every business endpoint requires authentication/authorization | **Done and re-checked (Phase 8):** a fallback policy requires a logged-in Admin or Staff user on every endpoint unless it is explicitly marked anonymous. An automated review test lists **every endpoint in the app** and checks: only health, login, refresh and logout are anonymous; every other endpoint returns 401 without a token; Admin-only endpoints return 403 for Staff. New endpoints are covered automatically. |
-| 4 | Public registration disabled; secure first-admin setup | **Done (Phase 2):** there is no registration endpoint. The first Admin is created with the `create-admin` command, which refuses to run if an Admin already exists. |
+| 4 | Public registration disabled; secure first-admin setup | **Done (Phase 2, extended for multi-tenancy):** there is no registration endpoint. The Super Admin is created only with `create-super-admin` (refused once one exists). A business's first Admin is created by the Super Admin or with `create-admin --tenant`, which refuses if that business already has an Admin. |
+| 4b | Business data isolation (multi-tenancy) | **Done:** see "Multi-tenancy" below. Automated tests (`TenantTests`) check that one business cannot read, list, change or sell to another business's customer, cannot see its users, that numbering is per business, that a deactivated business's open sessions stop at once, and that the database refuses to move a row to another business. |
 | 5 | Admin / Staff roles enforced on the backend | **Done (Phase 2):** `AdminOnly` and `StaffOrAdmin` policies. User management is Admin-only, and tests check that Staff gets 403. |
 | 6 | HTTPS outside development | **Done (Phase 0):** HTTPS redirection and HSTS outside Development |
 | 7 | Secrets out of source control | **Done:** the JWT signing key is in user-secrets (dev) or an environment variable (prod). The app refuses to start without a valid key. |
@@ -48,16 +49,25 @@ This document tracks how each security requirement in the implementation plan is
 Run once on the machine that hosts the database (see [SETUP.md](SETUP.md)):
 
 ```powershell
-dotnet run --project backend\Furniture.Api -- create-admin --username owner --full-name "Shop Owner"
+dotnet run --project backend\Furniture.Api -- create-super-admin --username superadmin --full-name "Platform Owner"
+dotnet run --project backend\Furniture.Api -- create-admin --tenant main --username owner --full-name "Shop Owner"
 ```
 
-The password is typed at a hidden prompt. It is never passed as a command-line argument, because those are saved in shell history. Running the command again is refused once an Admin exists. More users are created by an Admin through `POST /api/v1/users`.
+The password is typed at a hidden prompt. It is never passed as a command-line argument, because those are saved in shell history. `create-super-admin` is refused once a Super Admin exists; `create-admin` is refused once that business has an Admin. More users are created by a business's Admin through `POST /api/v1/users` (always inside that Admin's business).
+
+## Multi-tenancy
+
+- **Login:** `POST /api/v1/auth/login {tenantCode, userName, password}`. The business code is not a secret; it only says which business's user list to look in. An unknown code, an inactive business, a wrong business, a missing code (for a business user) and a wrong password all give **the same 401 message**, with the same dummy password check, so nobody can find out which businesses or users exist. An empty code is only accepted for the Super Admin.
+- **Token:** the access token carries `tenant_id` and `tenant_code`. On every request the server checks that the business still exists and is active, and only then looks the user up — inside that business. A token forged without the right `tenant_id` cannot find its user. Deactivating a business revokes all its refresh tokens and rejects its access tokens at once.
+- **Data:** EF Core global query filters on every business table plus the save interceptor (see [DATABASE.md](DATABASE.md) §1b). Raw SQL statements filter by `TenantId` explicitly.
+- **Super Admin:** a separate role (`SuperAdmin`) with no business. They can only use `/api/v1/tenants` (list, create, rename, change code, activate/deactivate) and their own `/auth/me` and change-password; every business endpoint returns 403. Business Admins and Staff get 403 on `/api/v1/tenants`. The audit log records `Tenant.Created` and `Tenant.Updated`.
+- **Nothing in browser storage:** the business code can be pre-filled from the login link (`/login?business=om-interior`) instead of being remembered in `localStorage`.
 
 ## Phase 0–1 notes
 
 - Swagger UI is enabled only in the `Development` environment.
 - The health endpoint is anonymous by design and returns only an overall status: no business data and no failure details.
-- `AllowedHosts` is `*` for development. It must be set to the real host name in production (Phase 12).
+- `AllowedHosts` is `*` for development. In production the program refuses to start with `*` and the real host name must be set (done in Phase 12, see below).
 - The dev database uses Windows authentication (`Trusted_Connection=True`), so there is no password in any file.
 - The API refuses to open a database connection while the connection string is still the `SET_VIA_...` placeholder.
 - Data integrity is enforced **in the database** (check constraints, unique and filtered indexes, foreign keys), not only in C# code.
@@ -91,10 +101,10 @@ The Swagger page (Development only) only gets the first three, because it needs 
 
 **Known limits (honest list)**
 
-- A database administrator can still change data with SQL directly; production database permissions are Phase 12.
-- Backups are manual and not encrypted yet (Phase 12).
-- CORS is not configured, because the frontend will use a same-origin proxy (Phase 9). If it is ever served from another origin, CORS must be added deliberately for that one origin.
-- No automatic scan of NuGet/npm packages for known vulnerabilities yet (Phase 12: `dotnet list package --vulnerable`, `npm audit`).
+- A database administrator can still change data with SQL directly. Phase 12 recommends a least-privilege database login in [DEPLOYMENT.md](DEPLOYMENT.md) (not yet tested on a real server).
+- Backups are manual and not encrypted yet (still open after Phase 12; see [BACKUP.md](BACKUP.md)).
+- CORS is not configured, because the frontend is served from the same origin (Phase 9 proxy, Phase 12 one-program release). If it is ever served from another origin, CORS must be added deliberately for that one origin.
+- Package scans were done in Phase 12 (`dotnet list package --vulnerable --include-transitive`, `npm audit`: nothing found) and must be repeated before every release.
 
 ## Phase 9: frontend security
 
@@ -118,8 +128,32 @@ Checked in a real Microsoft Edge browser against the real API and a throwaway da
 - **Cancelled client requests are not server errors.** When a browser leaves a page while a request is still running, SQL Server reports "Operation cancelled by user". `GlobalExceptionHandler` now recognises this (only when the client really disconnected, and only for cancellation/database exceptions), answers `499` and logs one `Information` line instead of an `Error` with a stack trace. Any other exception is still a logged `500`. The framework's own duplicate "unhandled exception" line (`Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware`) is switched off in `appsettings.json`, because our handler already logs every real error once, with the trace id. Entity Framework still writes its own `Database.Connection` error line for a cancelled query; that line is harmless and left as it is.
 - **Rate limit and page reloads.** Every full page load (or reload) makes one session refresh call, and refresh shares the "sensitive" limit (30 calls a minute per IP address) with reports, CSV downloads, logout and user management. If that limit is used up, a reload shows the login page until the minute is over (the refresh cookie stays valid, so a reload a minute later works; logging in again also works). Normal use is far below the limit; people sharing one address (a shop router, or a reverse proxy without forwarded-headers configuration) add up, which is one more reason for the forwarded-headers item below.
 
-**Still to do for production (Phase 12):** the web server that hosts the built files must send the same protective headers as the API plus a Content-Security-Policy that allows the app's own scripts and styles (for example `default-src 'self'`), must forward `/api` to the API on the same domain, and must use HTTPS (the refresh cookie is `Secure`).
+**Production hosting (done in Phase 12, see below):** the API program itself hosts the built files, with the protective headers, a page Content-Security-Policy of `default-src 'self'`, `/api` on the same address, and HTTPS (the refresh cookie is `Secure`).
 
-## Open items for later phases
+## Phase 12: production readiness
 
-- Phase 12: forwarded-headers configuration behind a reverse proxy (so rate limiting sees the real client IP), production secrets, restricted `AllowedHosts`, and a cleanup job for expired refresh tokens.
+Checked by the end-to-end tests in a real Microsoft Edge browser against a real **production-mode** server over HTTPS (throw-away certificate and database; see [../e2e/README.md](../e2e/README.md)):
+
+- **One address, no CORS.** The API also serves the web app (`wwwroot`), so the browser only ever talks to its own site. CORS is switched off on purpose (a page from another address gets no permission, tested), and the `SameSite=Strict` refresh cookie works. If the app is ever hosted on another address than the API, CORS must be added deliberately for that one address.
+- **HTTPS everywhere.** Plain HTTP is redirected to HTTPS (pages and API). HSTS is sent outside Development. The login cookie is `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth` and the login response body has no refresh token.
+- **Page Content-Security-Policy.** The web app is served with `default-src 'self'` (no inline script). The browser tests found no policy violation on any page. API responses keep `default-src 'none'`, `no-store` and the other Phase 8 headers; they are never the web page.
+- **No development leftovers in production.** The program refuses to start in Production when the connection string or signing key is still a placeholder, when `AllowedHosts` is `*`, or when `Seed:DevelopmentData` is on. Swagger does not exist (404). `appsettings.Development.json`, `launchSettings.json` and debug files are not in the release; `publish-release.ps1` checks this. There are no sample users anywhere.
+- **`AllowedHosts`** must be the real website name; a request for another name is refused (tested).
+- **Secrets only from the environment.** Connection string, signing key and certificate password come from environment variables. The e2e log check searched a full run's server log for the admin password, signing key, certificate password, JWT and refresh cookie: none found. `migrate` and `create-admin` never print them.
+- **Errors leak nothing.** Found and fixed by the e2e tests: a malformed JSON body used to produce a 400 message with internal .NET type names. It now says only that the JSON is invalid. All refusals are `problem+json` with a trace id and no stack trace, file path or framework name (tested).
+- **Behind a reverse proxy** (optional, off by default): `ForwardedHeaders__Enabled=true` plus `ForwardedHeaders__KnownProxies__0=<proxy IP>`. Only headers from a known proxy are believed, so a visitor cannot choose their own IP and dodge the rate limit. Without it, everybody behind one proxy shares one IP address for the login limit. (Covered by unit tests; not run behind a real proxy.)
+- **Expired login records** are deleted once a day (`Maintenance__RefreshTokenCleanup`, default on).
+- **Rate limits** were tested with the real defaults on the real server: the 11th login in a minute gives 429 with `Retry-After`; sensitive calls are limited to 30 a minute; the rest of the site keeps working.
+- **Dependencies:** `dotnet list package --vulnerable --include-transitive`: none; `npm audit` (frontend and e2e): 0 vulnerabilities (2026-12-09). Re-run both before every release.
+
+**Still open (honest list):**
+
+- A real certificate, real domain and HSTS with them are not tested yet. HSTS makes browsers refuse plain HTTP for your site name for a year, so check that HTTPS works before going live.
+- Only SQL Server LocalDB was used. On a real SQL Server give the program's login only `db_datareader` and `db_datawriter` (and use an administrator account only for `migrate`); this is recommended in [DEPLOYMENT.md](DEPLOYMENT.md) but not tested. A database administrator can still change data with SQL directly; the app blocks this, the database itself does not.
+- Backups are manual and not encrypted; see [BACKUP.md](BACKUP.md).
+- A reload that meets the refresh rate limit (30 a minute per IP) still shows the login page (see Phase 11).
+- Other browsers than Edge, printing and Excel were not checked.
+
+## Open items
+
+- The business owner must approve the workflows and accounting assumptions before real data is entered (list in [DEPLOYMENT.md](DEPLOYMENT.md), section 10).

@@ -14,6 +14,7 @@ public sealed class AuditLogger(AppDbContext db, ICurrentUser currentUser, TimeP
     {
         db.AuditLogs.Add(new AuditLog
         {
+            TenantId = db.CurrentTenantId,
             OccurredAtUtc = clock.GetUtcNow().UtcDateTime,
             UserId = userId ?? currentUser.UserId,
             UserName = Truncate(userName ?? currentUser.UserName, 256),
