@@ -6,6 +6,7 @@ import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, useListParams } from '../../hooks/useListParams'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatMoney } from '../../lib/money'
 
 const PAGE_SIZE = 20
@@ -39,6 +40,8 @@ function readStatus(value: string | null): string {
  * from a customer returns to the same list.
  */
 export function CustomersPage() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
   const status = readStatus(params.get('status'))
   const sort = readSort(params.get('sort'))
@@ -66,20 +69,20 @@ export function CustomersPage() {
   return (
     <section aria-labelledby="customers-heading">
       <div className="page-head">
-        <h1 id="customers-heading">Customers / Khata</h1>
+        <h1 id="customers-heading">{t('Customers / Khata')}</h1>
         <Link to="/customers/new" className="button button-primary button-inline">
-          + New customer
+          {t('+ New customer')}
         </Link>
       </div>
 
       {totals.data && (
-        <p className="summary-strip" aria-label="Balance summary">
+        <p className="summary-strip" aria-label={t('Balance summary')}>
           <span>
-            Total due from {search ? 'matching customers' : 'customers'}:{' '}
+            {search ? t('Total due from matching customers:') : t('Total due from customers:')}{' '}
             <strong className="balance-due">{formatMoney(totals.data.summary.totalDue)}</strong>
           </span>
           <span>
-            Advance received: <strong className="balance-advance">{formatMoney(totals.data.summary.totalAdvance)}</strong>
+            {t('Advance received:')} <strong className="balance-advance">{formatMoney(totals.data.summary.totalAdvance)}</strong>
           </span>
         </p>
       )}
@@ -117,18 +120,18 @@ export function CustomersPage() {
         <div className="empty-state">
           {filtered ? (
             <>
-              <h2>No customers match</h2>
-              <p>Nothing matches your search or filter.</p>
+              <h2>{t('No customers match')}</h2>
+              <p>{t('Nothing matches your search or filter.')}</p>
               <button type="button" className="button button-outline" onClick={() => clearAll()}>
-                Clear search and filters
+                {t('Clear search and filters')}
               </button>
             </>
           ) : (
             <>
-              <h2>No customers yet</h2>
-              <p>Add your first customer to start their khata.</p>
+              <h2>{t('No customers yet')}</h2>
+              <p>{t('Add your first customer to start their khata.')}</p>
               <Link to="/customers/new" className="button button-primary button-inline">
-                + New customer
+                {t('+ New customer')}
               </Link>
             </>
           )}
@@ -139,29 +142,29 @@ export function CustomersPage() {
         <div aria-busy={list.loading}>
           <div className="table-wrap">
             <table className="data-table customers-table">
-              <caption className="sr-only">Customers</caption>
+              <caption className="sr-only">{t('Customers')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Phone</th>
-                  <th scope="col" className="num">Total billed</th>
-                  <th scope="col" className="num">Received</th>
-                  <th scope="col" className="num">Balance</th>
+                  <th scope="col">{t('Code')}</th>
+                  <th scope="col">{t('Customer')}</th>
+                  <th scope="col">{t('Phone')}</th>
+                  <th scope="col" className="num">{t('Total billed')}</th>
+                  <th scope="col" className="num">{t('Received')}</th>
+                  <th scope="col" className="num">{t('Balance')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((customer) => (
                   <tr key={customer.id}>
-                    <td data-label="Code">{customer.code}</td>
-                    <td data-label="Customer">
+                    <td {...cell('Code')}>{customer.code}</td>
+                    <td {...cell('Customer')}>
                       <Link to={`/customers/${customer.id}`}>{customer.name}</Link>
-                      {!customer.isActive && <span className="tag"> Inactive</span>}
+                      {!customer.isActive && <span className="tag"> {t('Inactive')}</span>}
                     </td>
-                    <td data-label="Phone">{customer.phone}</td>
-                    <td data-label="Total billed" className="num">{formatMoney(customer.totalCharged)}</td>
-                    <td data-label="Received" className="num">{formatMoney(customer.totalReceived)}</td>
-                    <td data-label="Balance" className="num">
+                    <td {...cell('Phone')}>{customer.phone}</td>
+                    <td {...cell('Total billed')} className="num">{formatMoney(customer.totalCharged)}</td>
+                    <td {...cell('Received')} className="num">{formatMoney(customer.totalReceived)}</td>
+                    <td {...cell('Balance')} className="num">
                       <BalanceAmount balance={customer.balance} status={customer.balanceStatus} />
                     </td>
                   </tr>
@@ -174,7 +177,7 @@ export function CustomersPage() {
             page={data.page}
             totalPages={data.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+            summary={showing(t, data)}
           />
         </div>
       )}

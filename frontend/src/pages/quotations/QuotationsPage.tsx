@@ -5,6 +5,7 @@ import { LoadError, Loading } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
 import { formatDate, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
@@ -24,6 +25,8 @@ type SortKey = keyof typeof SORTS
  * Every quotation, newest first. A quotation is only an estimate: it does not change any khata or stock.
  */
 export function QuotationsPage() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
   const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'newest')
   const from = readDate(params.get('from'))
@@ -52,9 +55,9 @@ export function QuotationsPage() {
   return (
     <section aria-labelledby="quotations-heading">
       <div className="page-head">
-        <h1 id="quotations-heading">Quotations</h1>
+        <h1 id="quotations-heading">{t('Quotations')}</h1>
         <Link to="/quotations/new" className="button button-primary button-inline">
-          + New quotation
+          {t('+ New quotation')}
         </Link>
       </div>
 
@@ -86,18 +89,18 @@ export function QuotationsPage() {
         <div className="empty-state">
           {filtered ? (
             <>
-              <h2>No quotations match</h2>
-              <p>Nothing matches your search or filter.</p>
+              <h2>{t('No quotations match')}</h2>
+              <p>{t('Nothing matches your search or filter.')}</p>
               <button type="button" className="button button-outline" onClick={() => clearAll([])}>
-                Clear search and filters
+                {t('Clear search and filters')}
               </button>
             </>
           ) : (
             <>
-              <h2>No quotations yet</h2>
-              <p>Make your first quotation: write the item, its size in inches and nangs, and the amount is worked out for you.</p>
+              <h2>{t('No quotations yet')}</h2>
+              <p>{t('Make your first quotation: write the item, its size in inches and nangs, and the amount is worked out for you.')}</p>
               <Link to="/quotations/new" className="button button-primary button-inline">
-                + New quotation
+                {t('+ New quotation')}
               </Link>
             </>
           )}
@@ -108,29 +111,29 @@ export function QuotationsPage() {
         <div aria-busy={list.loading}>
           <div className="table-wrap">
             <table className="data-table card-table">
-              <caption className="sr-only">Quotations</caption>
+              <caption className="sr-only">{t('Quotations')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Quotation</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">To</th>
-                  <th scope="col" className="num">Items</th>
-                  <th scope="col" className="num">Grand total</th>
+                  <th scope="col">{t('Quotation')}</th>
+                  <th scope="col">{t('Date')}</th>
+                  <th scope="col">{t('To')}</th>
+                  <th scope="col" className="num">{t('Items')}</th>
+                  <th scope="col" className="num">{t('Grand total')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((q) => (
                   <tr key={q.id}>
-                    <td data-label="Quotation">
+                    <td {...cell('Quotation')}>
                       <Link to={`/quotations/${q.id}`}>{q.quotationNumber}</Link>
                     </td>
-                    <td data-label="Date">{formatDate(q.quotationDate)}</td>
-                    <td data-label="To">
+                    <td {...cell('Date')}>{formatDate(q.quotationDate)}</td>
+                    <td {...cell('To')}>
                       {q.toName}
                       {q.toAddress && <span className="muted small"> · {q.toAddress.split('\n')[0]}</span>}
                     </td>
-                    <td data-label="Items" className="num">{q.lineCount}</td>
-                    <td data-label="Grand total" className="num">{formatMoney(q.grandTotal)}</td>
+                    <td {...cell('Items')} className="num">{q.lineCount}</td>
+                    <td {...cell('Grand total')} className="num">{formatMoney(q.grandTotal)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -141,7 +144,7 @@ export function QuotationsPage() {
             page={data.page}
             totalPages={data.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+            summary={showing(t, data)}
           />
         </div>
       )}

@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { App } from '../App'
 import { AuthProvider } from '../auth/AuthProvider'
+import { I18nProvider } from '../i18n/I18nProvider'
 import type { UserSummary } from '../api/types'
 import { jsonResponse, sampleSession, sampleUser, type FakeHandler } from './fakeApi'
 import { LocationDisplay } from './LocationDisplay'
@@ -18,10 +19,12 @@ export function renderApp(initialEntries: Entry[] = ['/']) {
   render(
     <StrictMode>
       <MemoryRouter initialEntries={initialEntries}>
-        <AuthProvider>
-          <App />
-          <LocationDisplay />
-        </AuthProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <App />
+            <LocationDisplay />
+          </AuthProvider>
+        </I18nProvider>
       </MemoryRouter>
     </StrictMode>,
   )

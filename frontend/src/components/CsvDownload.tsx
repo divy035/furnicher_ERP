@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiDownload } from '../api/apiClient'
 import { ApiError, defaultMessage } from '../api/ApiError'
 import { useIsAdmin } from '../auth/useAuth'
+import { useT } from '../i18n/i18nContext'
 import { saveFile } from '../lib/saveFile'
 
 /**
@@ -11,11 +12,12 @@ import { saveFile } from '../lib/saveFile'
  */
 export function CsvDownload({ path, label = 'Download CSV' }: { path: string; label?: string }) {
   const isAdmin = useIsAdmin()
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (!isAdmin) {
-    return <p className="muted small">Only an Admin can download CSV files.</p>
+    return <p className="muted small">{t('Only an Admin can download CSV files.')}</p>
   }
 
   async function download() {
@@ -33,11 +35,11 @@ export function CsvDownload({ path, label = 'Download CSV' }: { path: string; la
   return (
     <div className="csv-download">
       <button type="button" className="button button-outline" onClick={download} disabled={busy}>
-        {busy ? 'Preparing file…' : label}
+        {busy ? t('Preparing file…') : t(label)}
       </button>
       {error && (
         <p className="field-error" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

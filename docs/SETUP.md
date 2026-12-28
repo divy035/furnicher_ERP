@@ -64,15 +64,16 @@ The app is **multi-tenant**: one installation serves several businesses. Each bu
 only its own customers, items, invoices, quotations, settings and users.
 
 **The Super Admin (platform owner, one per installation).** Logs in with an EMPTY business code
-and can only create, rename and switch off businesses (menu "Businesses"). Never sees any business data.
+and manages businesses **through the API only** (`/api/v1/tenants`, see "Manage businesses through the API"
+below; there is no business screen in the app). Never sees any business data.
 
 ```powershell
 dotnet run --project backend\Furniture.Api -- create-super-admin --username superadmin --full-name "Platform Owner"
 # or: & ".\create-super-admin.ps1"
 ```
 
-**The first Admin of a business.** Either the Super Admin creates the business from the app
-(Businesses → New business, together with its first Admin), or from the command line:
+**The first Admin of a business.** Either the Super Admin creates the business through the API
+(`POST /api/v1/tenants`, together with its first Admin), or from the command line:
 
 ```powershell
 dotnet run --project backend\Furniture.Api -- create-admin --tenant main --business-name "My Shop" --username owner --full-name "Shop Owner"
@@ -82,9 +83,45 @@ dotnet run --project backend\Furniture.Api -- create-admin --tenant main --busin
 `--tenant` defaults to `main`; the business is created if that code does not exist yet. The command
 refuses if that business already has an Admin.
 
+### Manage businesses through the API (Swagger)
+
+Open `https://localhost:7080/swagger` (Development only), then:
+
+1. `POST /api/v1/auth/login` with `{ "userName": "superadmin", "password": "..." }` — **no** `tenantCode`.
+   Copy `accessToken` from the answer.
+2. Press **Authorize**, paste the token (Swagger adds `Bearer`).
+3. `POST /api/v1/tenants` with `{ "code": "om-interior", "name": "OM INTERIOR", "adminUserName": "om",
+   "adminFullName": "Om Prakash", "adminPassword": "<strong password>" }` → 201, the business and its first Admin.
+4. `PUT /api/v1/tenants/{id}/logo` → choose the logo file (PNG, JPG, WEBP or SVG, at most 512 KB; an SVG with
+   scripts or outside links is refused).
+5. Log out of Authorize, then `POST /api/v1/auth/login` with `{ "tenantCode": "om-interior", "userName": "om",
+   "password": "..." }` → the answer shows `user.tenant.hasLogo: true`; Authorize with this token and the business
+   screens/endpoints work. In the app, the logo appears next to the business name in the header and on printed
+   quotations, invoices and receipts.
+
+Other endpoints (all Super Admin only): `GET /api/v1/tenants?includeDeleted=true`, `GET/PUT /api/v1/tenants/{id}`
+(change code, name, active, and the main Admin's user name, full name or password — a changed password logs that
+Admin out everywhere), `DELETE /api/v1/tenants/{id}` (**soft** delete: switched off and hidden, all data kept, its
+users logged out, its code stays reserved), `POST /api/v1/tenants/{id}/restore`, `GET/DELETE /api/v1/tenants/{id}/logo`.
+Every change is written to the audit log.
+
 Both commands ask for the password at a hidden prompt, twice. It must be at least 10 characters with an
 uppercase letter, a lowercase letter and a digit. After this, each business's Admin creates its other
 users from the app or Swagger (`POST /api/v1/users`); those users belong to the same business.
+
+**Forgot a password?** A business Admin can reset another user's password in the app (`POST /api/v1/users/{id}/reset-password`).
+If nobody can (for example the only Admin forgot theirs), run on the server:
+
+```powershell
+& ".\reset-password.ps1" -UserName divym                      # user of business "main"
+& ".\reset-password.ps1" -Tenant om-interior -UserName om    # user of another business
+& ".\reset-password.ps1" -SuperAdmin -UserName superadmin    # the Super Admin
+```
+
+The new password is typed at a hidden prompt (twice). The same rules as the in-app reset apply (password policy,
+lockout cleared, all open sessions of that user signed out, audit record `User.PasswordReset`). The script uses the
+Release build, so it works while the API is running. (Command form: `reset-password --tenant <code> --username <name>`
+or `reset-password --super-admin --username <name>`.)
 
 **Upgrading a database that existed before multi-tenancy:** the `AddMultiTenancy` migration moves all
 existing users and data into one business with the code **`main`** (named after the old business name).

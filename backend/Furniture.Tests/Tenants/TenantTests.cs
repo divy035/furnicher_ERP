@@ -256,6 +256,228 @@ public sealed class TenantTests(ApiFactory factory)
         }
     }
 
+    // ------------------------------------------------------------------ CRUD details
+
+    [Fact]
+    public async Task Create_and_get_return_the_business_and_its_admin_but_never_a_password()
+    {
+        var (tenant, admin) = await NewTenantAsync("first-owner");
+        Assert.Equal(admin.UserName, tenant.AdminUserName);
+        Assert.Equal("Owner of " + tenant.Code, tenant.AdminFullName);
+        Assert.NotNull(tenant.AdminUserId);
+        Assert.Null(tenant.DeletedAtUtc);
+        Assert.False(tenant.HasLogo);
+
+        var client = await SuperAdminClientAsync();
+        var json = await client.GetStringAsync($"/api/v1/tenants/{tenant.Id}");
+        Assert.Contains("\"adminUserName\":\"first-owner\"", json);
+        Assert.DoesNotContain(AuthTestHelpers.DefaultPassword, json);
+        Assert.DoesNotContain("password", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Update_changes_the_admin_user_name_and_password_and_signs_the_admin_out()
+    {
+        var (tenant, admin) = await NewTenantAsync("old-name");
+        var adminClient = await factory.CreateAuthorizedClientAsync(admin);
+        Assert.Equal(HttpStatusCode.OK, (await adminClient.GetAsync("/api/v1/auth/me")).StatusCode);
+
+        var superAdmin = await SuperAdminClientAsync();
+        var update = await superAdmin.PutAsJsonAsync($"/api/v1/tenants/{tenant.Id}",
+            new UpdateTenantRequest(tenant.Code, "Renamed Business", true, "new-name", "New Owner", "Brand-New-Passw0rd"));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var updated = await update.ReadAsync<TenantResponse>();
+        Assert.Equal("new-name", updated.AdminUserName);
+        Assert.Equal("New Owner", updated.AdminFullName);
+        Assert.Equal("Renamed Business", updated.Name);
+
+        // The old token, the old name and the old password stop working; the new ones work.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await adminClient.GetAsync("/api/v1/auth/me")).StatusCode);
+        var browser = factory.CreateBrowserClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostLoginAsync("old-name", admin.Password, tenant.Code)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostLoginAsync("new-name", admin.Password, tenant.Code)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.PostLoginAsync("new-name", "Brand-New-Passw0rd", tenant.Code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_with_empty_admin_fields_keeps_the_admin_as_it_is()
+    {
+        var (tenant, admin) = await NewTenantAsync("keep-me");
+        var superAdmin = await SuperAdminClientAsync();
+
+        var update = await superAdmin.PutAsJsonAsync($"/api/v1/tenants/{tenant.Id}",
+            new UpdateTenantRequest(tenant.Code, "Only Name Changed", true));
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateBrowserClient()
+            .PostLoginAsync(admin.UserName, admin.Password, tenant.Code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_refuses_a_weak_admin_password_and_changes_nothing()
+    {
+        var (tenant, admin) = await NewTenantAsync("weak-test");
+        var superAdmin = await SuperAdminClientAsync();
+
+        var update = await superAdmin.PutAsJsonAsync($"/api/v1/tenants/{tenant.Id}",
+            new UpdateTenantRequest(tenant.Code, "Should Not Change", true, "other-name", null, "weak"));
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+
+        var after = await superAdmin.GetFromJsonAsync<TenantResponse>($"/api/v1/tenants/{tenant.Id}", TestJson.Options);
+        Assert.Equal(tenant.Name, after!.Name);
+        Assert.Equal("weak-test", after.AdminUserName);
+        Assert.Equal(HttpStatusCode.OK, (await factory.CreateBrowserClient()
+            .PostLoginAsync(admin.UserName, admin.Password, tenant.Code)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_is_a_soft_delete_that_hides_the_business_and_blocks_it_until_restored()
+    {
+        var (tenant, admin) = await NewTenantAsync();
+        var adminClient = await factory.CreateAuthorizedClientAsync(admin);
+        var customer = await adminClient.NewCustomerAsync();
+        var superAdmin = await SuperAdminClientAsync();
+
+        Assert.Equal(HttpStatusCode.NoContent, (await superAdmin.DeleteAsync($"/api/v1/tenants/{tenant.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await superAdmin.DeleteAsync($"/api/v1/tenants/{tenant.Id}")).StatusCode); // twice is fine
+
+        // Hidden from the normal list, visible with includeDeleted, still readable by id.
+        var list = await superAdmin.GetFromJsonAsync<List<TenantResponse>>("/api/v1/tenants", TestJson.Options);
+        Assert.DoesNotContain(list!, t => t.Id == tenant.Id);
+        var all = await superAdmin.GetFromJsonAsync<List<TenantResponse>>("/api/v1/tenants?includeDeleted=true", TestJson.Options);
+        var deleted = Assert.Single(all!, t => t.Id == tenant.Id);
+        Assert.NotNull(deleted.DeletedAtUtc);
+        Assert.False(deleted.IsActive);
+
+        // Nobody can use it: open session refused, login refused, cannot be edited, code stays reserved.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await adminClient.GetAsync("/api/v1/auth/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateBrowserClient()
+            .PostLoginAsync(admin.UserName, admin.Password, tenant.Code)).StatusCode);
+        var edit = await superAdmin.PutAsJsonAsync($"/api/v1/tenants/{tenant.Id}", new UpdateTenantRequest(tenant.Code, tenant.Name, true));
+        Assert.Equal(HttpStatusCode.BadRequest, edit.StatusCode);
+        var reuse = await superAdmin.PostAsJsonAsync("/api/v1/tenants",
+            new CreateTenantRequest(tenant.Code, "Copy", "owner", "Owner", AuthTestHelpers.DefaultPassword));
+        Assert.Equal(HttpStatusCode.BadRequest, reuse.StatusCode);
+        Assert.Contains("deleted business", await reuse.Content.ReadAsStringAsync());
+
+        // No data was removed: after restore the same customer is still there.
+        var restore = await superAdmin.PostAsync($"/api/v1/tenants/{tenant.Id}/restore", null);
+        Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
+        var restored = await restore.ReadAsync<TenantResponse>();
+        Assert.True(restored.IsActive);
+        Assert.Null(restored.DeletedAtUtc);
+        var again = await factory.CreateAuthorizedClientAsync(admin);
+        Assert.Equal(HttpStatusCode.OK, (await again.GetAsync($"/api/v1/customers/{customer.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Unknown_business_ids_give_404()
+    {
+        var client = await SuperAdminClientAsync();
+        var id = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/tenants/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/v1/tenants/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync($"/api/v1/tenants/{id}/restore", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/api/v1/tenants/{id}",
+            new UpdateTenantRequest("some-code", "Name", true))).StatusCode);
+    }
+
+    // ------------------------------------------------------------------ logo
+
+    private static readonly byte[] TinyPng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    private static async Task<HttpResponseMessage> UploadLogoAsync(HttpClient client, Guid tenantId, byte[] bytes, string fileName,
+        string contentType = "application/octet-stream")
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        form.Add(file, "file", fileName);
+        return await client.PutAsync($"/api/v1/tenants/{tenantId}/logo", form);
+    }
+
+    [Fact]
+    public async Task A_business_logo_is_uploaded_shown_to_its_users_only_and_can_be_removed()
+    {
+        var (tenant, admin) = await NewTenantAsync();
+        var superAdmin = await SuperAdminClientAsync();
+
+        var upload = await UploadLogoAsync(superAdmin, tenant.Id, TinyPng, "logo.png", "image/png");
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+        Assert.True((await upload.ReadAsync<TenantResponse>()).HasLogo);
+
+        // The business's users see hasLogo at login and get their own logo.
+        var login = await factory.CreateBrowserClient().LoginAsync(admin);
+        Assert.True(login.User.Tenant!.HasLogo);
+        var adminClient = await factory.CreateAuthorizedClientAsync(admin);
+        var logo = await adminClient.GetAsync("/api/v1/branding/logo");
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal("image/png", logo.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(TinyPng, await logo.Content.ReadAsByteArrayAsync());
+        Assert.Contains("sandbox", logo.Headers.GetValues("Content-Security-Policy").Single());
+
+        // Another business never gets it, and the Super Admin can read it by id.
+        var otherClient = await factory.CreateAuthorizedClientAsync(await factory.CreateUserAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync("/api/v1/branding/logo")).StatusCode);
+        Assert.Equal(TinyPng, await superAdmin.GetByteArrayAsync($"/api/v1/tenants/{tenant.Id}/logo"));
+
+        // Remove it.
+        var remove = await superAdmin.DeleteAsync($"/api/v1/tenants/{tenant.Id}/logo");
+        Assert.Equal(HttpStatusCode.OK, remove.StatusCode);
+        Assert.False((await remove.ReadAsync<TenantResponse>()).HasLogo);
+        Assert.Equal(HttpStatusCode.NotFound, (await adminClient.GetAsync("/api/v1/branding/logo")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_safe_svg_logo_is_accepted()
+    {
+        var (tenant, _) = await NewTenantAsync();
+        var svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g"><stop offset="0" stop-color="#3DB3AE"/></linearGradient></defs>
+            <mask id="m"><rect width="10" height="10" fill="#fff"/></mask><circle cx="5" cy="5" r="5" fill="url(#g)" mask="url(#m)"/></svg>
+            """;
+        var upload = await UploadLogoAsync(await SuperAdminClientAsync(), tenant.Id, System.Text.Encoding.UTF8.GetBytes(svg), "logo.svg", "image/svg+xml");
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>""")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect/></svg>""")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:alert(1)"><rect/></a></svg>""")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x.png"/></svg>""")]
+    [InlineData("""<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div>hi</div></foreignObject></svg>""")]
+    [InlineData("just some text, not an image")]
+    public async Task Unsafe_or_fake_logo_files_are_refused(string content)
+    {
+        var (tenant, _) = await NewTenantAsync();
+        // The file name and type claim "png" — the server checks the real content.
+        var upload = await UploadLogoAsync(await SuperAdminClientAsync(), tenant.Id, System.Text.Encoding.UTF8.GetBytes(content), "logo.png", "image/png");
+        Assert.Equal(HttpStatusCode.BadRequest, upload.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_logo_over_512_KB_is_refused()
+    {
+        var (tenant, _) = await NewTenantAsync();
+        var big = new byte[512 * 1024 + 1];
+        TinyPng.CopyTo(big, 0);
+        var upload = await UploadLogoAsync(await SuperAdminClientAsync(), tenant.Id, big, "big.png", "image/png");
+        Assert.Equal(HttpStatusCode.BadRequest, upload.StatusCode);
+    }
+
+    [Fact]
+    public async Task Business_users_cannot_change_logos_and_the_super_admin_has_no_branding_logo()
+    {
+        var (tenant, admin) = await NewTenantAsync();
+        var adminClient = await factory.CreateAuthorizedClientAsync(admin);
+        Assert.Equal(HttpStatusCode.Forbidden, (await UploadLogoAsync(adminClient, tenant.Id, TinyPng, "logo.png")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await adminClient.DeleteAsync($"/api/v1/tenants/{tenant.Id}/logo")).StatusCode);
+
+        var superAdmin = await SuperAdminClientAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await superAdmin.GetAsync("/api/v1/branding/logo")).StatusCode);
+    }
+
     [Fact]
     public async Task Super_admin_list_shows_businesses_with_user_counts()
     {

@@ -7,6 +7,7 @@ import { useIsAdmin } from '../../auth/useAuth'
 import { CustomerContext, CustomerGate } from '../../components/CustomerGate'
 import { FormError } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { formatMoney, parseDecimal } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
@@ -15,16 +16,17 @@ import { NotFoundPage } from '../NotFoundPage'
 export function AdjustmentFormPage() {
   const { customerId } = useParams()
   const isAdmin = useIsAdmin()
+  const t = useT()
   if (!isGuid(customerId)) {
     return <NotFoundPage />
   }
   if (!isAdmin) {
     return (
       <section>
-        <h1>Only an Admin can add an adjustment</h1>
-        <p>An adjustment changes a customer's balance without a sale or payment, so it is limited to Admins. Ask an Admin to add it.</p>
+        <h1>{t('Only an Admin can add an adjustment')}</h1>
+        <p>{t("An adjustment changes a customer's balance without a sale or payment, so it is limited to Admins. Ask an Admin to add it.")}</p>
         <p>
-          <Link to={`/customers/${customerId}`}>← Back to the customer</Link>
+          <Link to={`/customers/${customerId}`}>{t('← Back to the customer')}</Link>
         </p>
       </section>
     )
@@ -40,6 +42,7 @@ const DIRECTION_OPTIONS = [
 type Errors = Partial<Record<'amount' | 'reason' | 'date', string>>
 
 function AdjustmentForm({ customer }: { customer: CustomerResponse }) {
+  const t = useT()
   const navigate = useNavigate()
   const today = todayInIndia()
 
@@ -89,8 +92,12 @@ function AdjustmentForm({ customer }: { customer: CustomerResponse }) {
         method: 'POST',
         body: { direction, amount: typedAmount, entryDate, reason: reason.trim() },
       })
-      const after = entry.balanceStatus === 'Settled' ? 'Nothing is due now.' : `Balance now: ${formatMoney(Math.abs(entry.balance))} ${entry.balanceStatus === 'Due' ? 'due' : 'advance'}.`
-      const added = entry.referenceNumber ? `Adjustment ${entry.referenceNumber} added.` : 'Adjustment added.'
+      const amountNow = formatMoney(Math.abs(entry.balance))
+      const after =
+        entry.balanceStatus === 'Settled'
+          ? t('Nothing is due now.')
+          : t(entry.balanceStatus === 'Due' ? 'Balance now: {amount} due.' : 'Balance now: {amount} advance.', { amount: amountNow })
+      const added = entry.referenceNumber ? t('Adjustment {number} added.', { number: entry.referenceNumber }) : t('Adjustment added.')
       navigate(`/customers/${customer.id}`, { state: { notice: `${added} ${after}` } })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
@@ -99,18 +106,17 @@ function AdjustmentForm({ customer }: { customer: CustomerResponse }) {
   }
 
   return (
-    <section aria-label="Add adjustment">
+    <section aria-label={t('Add adjustment')}>
       <CustomerContext customer={customer} action="Add adjustment" />
       <p className="muted">
-        Use this only to correct the khata, for example a wrong old balance or a goodwill write-off. It appears in the khata with your reason and cannot be
-        deleted; it can only be reversed.
+        {t('Use this only to correct the khata, for example a wrong old balance or a goodwill write-off. It appears in the khata with your reason and cannot be deleted; it can only be reversed.')}
       </p>
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && (
           <FormError>
-            {serverError.message}
-            {serverError.isNetworkError && ' If you are not sure whether it was saved, look at the customer\'s khata before trying again, so it is not added twice.'}
+            {t(serverError.message)}
+            {serverError.isNetworkError && ' ' + t("If you are not sure whether it was saved, look at the customer's khata before trying again, so it is not added twice.")}
           </FormError>
         )}
 
@@ -158,10 +164,10 @@ function AdjustmentForm({ customer }: { customer: CustomerResponse }) {
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Saving adjustment…' : 'Save adjustment'}
+            {submitting ? t('Saving adjustment…') : t('Save adjustment')}
           </button>
           <Link to={`/customers/${customer.id}`} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Furniture.Infrastructure;
 
@@ -61,6 +62,20 @@ public static class DependencyInjection
 
         // ASP.NET Core Identity: users/roles stored by EF Core, PBKDF2 password hashing,
         // lockout after repeated wrong passwords. No cookie or public sign-up is configured.
+        // Read when first needed (not now), so every configuration source — including test overrides — is applied.
+        services.AddOptions<AccountLockoutSettings>().Configure<IConfiguration>((o, config) =>
+        {
+            var read = ReadLockoutSettings(config.GetSection(AccountLockoutSettings.SectionName));
+            o.Enabled = read.Enabled;
+            o.MaxFailedAttempts = read.MaxFailedAttempts;
+            o.LockoutMinutes = read.LockoutMinutes;
+        });
+        services.AddOptions<IdentityOptions>().Configure<IOptions<AccountLockoutSettings>>((o, lockout) =>
+        {
+            o.Lockout.MaxFailedAccessAttempts = lockout.Value.MaxFailedAttempts;
+            o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(lockout.Value.LockoutMinutes);
+        });
+
         services.AddIdentityCore<ApplicationUser>(options =>
             {
                 options.Password.RequiredLength = 10;
@@ -70,8 +85,7 @@ public static class DependencyInjection
                 options.Password.RequireNonAlphanumeric = false;
                 options.Password.RequiredUniqueChars = 4;
 
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                // Lockout attempts/minutes come from the "AccountLockout" settings (see above).
                 options.Lockout.AllowedForNewUsers = true;
 
                 options.User.RequireUniqueEmail = false; // staff may not have email
@@ -100,7 +114,27 @@ public static class DependencyInjection
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IQuotationService, QuotationService>();
         services.AddScoped<IBusinessProfileService, BusinessProfileService>();
+        services.AddScoped<ISearchService, SearchService>();
 
         return services;
+    }
+
+    /// <summary>Reads the "AccountLockout" section; anything missing or unreadable keeps the safe default (ON, 5, 15).</summary>
+    private static AccountLockoutSettings ReadLockoutSettings(IConfigurationSection section)
+    {
+        var settings = new AccountLockoutSettings();
+        if (bool.TryParse(section["Enabled"], out var enabled))
+        {
+            settings.Enabled = enabled;
+        }
+        if (int.TryParse(section["MaxFailedAttempts"], out var attempts) && attempts > 0)
+        {
+            settings.MaxFailedAttempts = attempts;
+        }
+        if (int.TryParse(section["LockoutMinutes"], out var minutes) && minutes > 0)
+        {
+            settings.LockoutMinutes = minutes;
+        }
+        return settings;
     }
 }

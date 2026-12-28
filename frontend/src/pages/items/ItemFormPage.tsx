@@ -7,6 +7,7 @@ import { useIsAdmin } from '../../auth/useAuth'
 import { FormError, LoadError, Loading } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
+import { useT } from '../../i18n/i18nContext'
 import { parseDecimal } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
 import { NotFoundPage } from '../NotFoundPage'
@@ -42,6 +43,7 @@ function EditItem({ itemId }: { itemId: string }) {
 type Errors = Partial<Record<'code' | 'name' | 'unit' | 'sellingPrice' | 'costPrice' | 'openingStock', string>>
 
 function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () => void }) {
+  const t = useT()
   const navigate = useNavigate()
   const isAdmin = useIsAdmin()
   const editing = item !== null
@@ -66,7 +68,7 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
     { value: '', label: 'No category' },
     ...(categories.data ?? [])
       .filter((category) => category.isActive || category.id === item?.categoryId)
-      .map((category) => ({ value: category.id, label: category.isActive ? category.name : `${category.name} (inactive)` })),
+      .map((category) => ({ value: category.id, label: category.isActive ? category.name : t('{name} (inactive)', { name: category.name }) })),
   ]
 
   function edited<T>(key: keyof Errors | null, setter: (value: T) => void) {
@@ -144,7 +146,7 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
             method: 'POST',
             body: { ...details, code: code.trim(), tracksStock, openingStock: tracksStock ? opening : 0 },
           })
-      navigate(`/items/${saved.id}`, { state: { notice: item ? 'Item details saved.' : `Item ${saved.code} (${saved.name}) added.` } })
+      navigate(`/items/${saved.id}`, { state: { notice: item ? t('Item details saved.') : t('Item {code} ({name}) added.', { code: saved.code, name: saved.name }) } })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
       setSubmitting(false)
@@ -156,25 +158,27 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
   return (
     <section aria-labelledby="item-form-heading">
       <p>
-        <Link to={backTo}>← {item ? `Back to ${item.name}` : 'Back to items'}</Link>
+        <Link to={backTo}>{item ? t('← Back to {name}', { name: item.name }) : t('← Back to items')}</Link>
       </p>
-      <h1 id="item-form-heading">{item ? `Edit ${item.name}` : 'New item'}</h1>
+      <h1 id="item-form-heading">{item ? t('Edit {name}', { name: item.name }) : t('New item')}</h1>
       {item && (
         <p className="muted">
-          Item code {item.code}. The code and whether stock is counted cannot be changed. The stock quantity changes only through sales, “Receive stock” and
-          Admin adjustments, so every change is on record.
+          {t(
+            'Item code {code}. The code and whether stock is counted cannot be changed. The stock quantity changes only through sales, “Receive stock” and Admin adjustments, so every change is on record.',
+            { code: item.code },
+          )}
         </p>
       )}
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && !duplicateCode && (
           <FormError>
-            {serverError.message}
+            {t(serverError.message)}
             {changedByOthers && (
               <>
                 {' '}
                 <button type="button" className="button button-outline" onClick={onReload}>
-                  Load the latest version
+                  {t('Load the latest version')}
                 </button>
               </>
             )}
@@ -241,12 +245,12 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
 
         {!editing && (
           <fieldset className="form-section">
-            <legend>Stock</legend>
+            <legend>{t('Stock')}</legend>
             <label className="checkbox-label">
               <input type="checkbox" checked={tracksStock} onChange={(event) => setTracksStock(event.target.checked)} />
-              Count stock for this item
+              {t('Count stock for this item')}
             </label>
-            <p className="muted small">Untick this for services such as delivery or repair, which are sold but never kept in stock.</p>
+            <p className="muted small">{t('Untick this for services such as delivery or repair, which are sold but never kept in stock.')}</p>
             {tracksStock && (
               <TextField
                 id="item-opening-stock"
@@ -264,10 +268,10 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Saving…' : 'Save item'}
+            {submitting ? t('Saving…') : t('Save item')}
           </button>
           <Link to={backTo} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

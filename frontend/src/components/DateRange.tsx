@@ -1,3 +1,4 @@
+import { useT } from '../i18n/i18nContext'
 import { TextField } from './FormFields'
 
 interface DateRangeProps {
@@ -12,19 +13,21 @@ interface DateRangeProps {
 
 /** "From date" and "To date" boxes. The server checks the range too; see RangeProblem for the message. */
 export function DateRangeFields({ idPrefix, from, to, onFrom, onTo, what }: DateRangeProps) {
+  const t = useT()
   return (
     <>
-      <TextField id={`${idPrefix}-from`} label={what ? `${what} from` : 'From date'} type="date" value={from} onChange={onFrom} />
-      <TextField id={`${idPrefix}-to`} label={what ? `${what} to` : 'To date'} type="date" value={to} onChange={onTo} />
+      <TextField id={`${idPrefix}-from`} label={what ? t('{what} from', { what: t(what) }) : 'From date'} type="date" value={from} onChange={onFrom} />
+      <TextField id={`${idPrefix}-to`} label={what ? t('{what} to', { what: t(what) }) : 'To date'} type="date" value={to} onChange={onTo} />
     </>
   )
 }
 
 /** Shown instead of asking the server when "from" is after "to". */
 export function RangeProblem() {
+  const t = useT()
   return (
     <p className="field-error" role="alert">
-      The “from” date must be on or before the “to” date.
+      {t('The “from” date must be on or before the “to” date.')}
     </p>
   )
 }

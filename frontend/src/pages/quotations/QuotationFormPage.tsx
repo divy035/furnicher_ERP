@@ -6,6 +6,7 @@ import type { QuotationResponse } from '../../api/types'
 import { FormError, LoadError, Loading } from '../../components/Feedback'
 import { TextField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { parseDecimal } from '../../lib/money'
 import { estimateQuotationLine, formatHundredths } from '../../lib/quotationMath'
@@ -69,6 +70,7 @@ function numberText(value: number | null): string {
 }
 
 function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
+  const t = useT()
   const navigate = useNavigate()
   const today = todayInIndia()
   const nextKey = useRef(existing ? existing.lines.length : 1)
@@ -129,10 +131,10 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
       if (line.description.trim() === '') {
         e.description = 'Enter the item name.'
       }
-      for (const [field, label] of [['length', 'length'], ['width', 'width']] as const) {
+      for (const [field, message] of [['length', 'Enter the length in inches (up to 2 decimals).'], ['width', 'Enter the width in inches (up to 2 decimals).']] as const) {
         const value = parseDecimal(line[field], 2)
         if (value === null || value <= 0) {
-          e[field] = `Enter the ${label} in inches (up to 2 decimals).`
+          e[field] = message
         }
       }
       if (line.depth.trim() !== '') {
@@ -190,7 +192,10 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
       )
       navigate(`/quotations/${saved.id}`, {
         state: {
-          notice: `Quotation ${saved.quotationNumber} ${existing ? 'updated' : 'saved'}. Grand total ₹${rupeeFormat.format(saved.grandTotal)}.`,
+          notice: t(existing ? 'Quotation {number} updated. Grand total {amount}.' : 'Quotation {number} saved. Grand total {amount}.', {
+            number: saved.quotationNumber,
+            amount: `₹${rupeeFormat.format(saved.grandTotal)}`,
+          }),
         },
       })
     } catch (caught) {
@@ -204,12 +209,12 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
   }
 
   const bannerExtra = fieldError(serverError, 'lines')
-  const title = existing ? `Edit quotation ${existing.quotationNumber}` : 'New quotation'
+  const title = existing ? t('Edit quotation {number}', { number: existing.quotationNumber }) : t('New quotation')
 
   return (
     <section aria-labelledby="quotation-form-heading">
       <p>
-        <Link to={existing ? `/quotations/${existing.id}` : '/quotations'}>← {existing ? 'Back to the quotation' : 'All quotations'}</Link>
+        <Link to={existing ? `/quotations/${existing.id}` : '/quotations'}>← {existing ? t('Back to the quotation') : t('All quotations')}</Link>
       </p>
       <h1 id="quotation-form-heading">{title}</h1>
 
@@ -277,25 +282,25 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
         </div>
 
         <p className="field-hint">
-          Size in inches. With depth: Sq. Ft. = L × W × D ÷ 1728 × Nangs. Without depth (shutter, glass, panel): L × W ÷ 144 × Nangs. Amount = Sq. Ft. × Rate.
+          {t('Size in inches. With depth: Sq. Ft. = L × W × D ÷ 1728 × Nangs. Without depth (shutter, glass, panel): L × W ÷ 144 × Nangs. Amount = Sq. Ft. × Rate.')}
         </p>
 
         <div className="table-wrap">
           <table className="data-table card-table quote-entry-table">
-            <caption className="sr-only">Quotation items</caption>
+            <caption className="sr-only">{t('Quotation items')}</caption>
             <thead>
               <tr>
                 <th scope="col">#</th>
-                <th scope="col">Item description</th>
-                <th scope="col" className="num">L (inch)</th>
-                <th scope="col" className="num">W (inch)</th>
-                <th scope="col" className="num">D (inch)</th>
-                <th scope="col" className="num">Nangs</th>
-                <th scope="col" className="num">Rate (₹)</th>
-                <th scope="col" className="num">Sq. Ft.</th>
-                <th scope="col" className="num">Amount (₹)</th>
+                <th scope="col">{t('Item description')}</th>
+                <th scope="col" className="num">{t('L (inch)')}</th>
+                <th scope="col" className="num">{t('W (inch)')}</th>
+                <th scope="col" className="num">{t('D (inch)')}</th>
+                <th scope="col" className="num">{t('Nangs')}</th>
+                <th scope="col" className="num">{t('Rate (₹)')}</th>
+                <th scope="col" className="num">{t('Sq. Ft.')}</th>
+                <th scope="col" className="num">{t('Amount (₹)')}</th>
                 <th scope="col">
-                  <span className="sr-only">Remove</span>
+                  <span className="sr-only">{t('Remove')}</span>
                 </th>
               </tr>
             </thead>
@@ -306,10 +311,10 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
                   const error = lineMessage(index, field)
                   const id = `q-line-${line.key}-${field}`
                   return (
-                    <td className={className} data-label={label}>
+                    <td className={className} data-label={label} data-title={t(label)}>
                       <input
                         id={id}
-                        aria-label={`${label}, item ${index + 1}`}
+                        aria-label={t('{label}, item {number}', { label: t(label), number: index + 1 })}
                         inputMode={inputMode}
                         autoComplete="off"
                         maxLength={field === 'description' ? 200 : 12}
@@ -320,7 +325,7 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
                       />
                       {error && (
                         <p id={`${id}-error`} className="field-error">
-                          {error}
+                          {t(error)}
                         </p>
                       )}
                     </td>
@@ -335,10 +340,10 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
                     {cell('depth', 'Depth', 'decimal')}
                     {cell('nangs', 'Nangs', 'numeric')}
                     {cell('rate', 'Rate', 'decimal')}
-                    <td className="num" data-label="Sq. Ft.">
+                    <td className="num" data-label="Sq. Ft." data-title={t('Sq. Ft.')}>
                       {estimate ? formatHundredths(estimate.sqFtHundredths) : '—'}
                     </td>
-                    <td className="num" data-label="Amount">
+                    <td className="num" data-label="Amount" data-title={t('Amount')}>
                       <strong>{estimate ? rupeeFormat.format(Number(estimate.amountRupees)) : '—'}</strong>
                     </td>
                     <td>
@@ -347,7 +352,7 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
                         className="button button-outline button-small"
                         onClick={() => removeLine(index)}
                         disabled={lines.length === 1}
-                        aria-label={`Remove item ${index + 1}`}
+                        aria-label={t('Remove item {number}', { number: index + 1 })}
                       >
                         ✕
                       </button>
@@ -360,12 +365,12 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
         </div>
 
         <button type="button" className="button button-outline button-inline" onClick={addLine} disabled={lines.length >= MAX_LINES}>
-          + Add item
+          {t('+ Add item')}
         </button>
 
         <p className="estimate-total">
-          Grand total: <strong>{everyLineEstimated ? `₹${rupeeFormat.format(Number(estimatedTotal))}` : '—'}</strong>
-          <span className="muted small"> The server works out the final numbers when you save.</span>
+          {t('Grand total:')} <strong>{everyLineEstimated ? `₹${rupeeFormat.format(Number(estimatedTotal))}` : '—'}</strong>
+          <span className="muted small"> {t('The server works out the final numbers when you save.')}</span>
         </p>
 
         <TextField
@@ -384,10 +389,10 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Saving…' : existing ? 'Save changes' : 'Save quotation'}
+            {submitting ? t('Saving…') : existing ? t('Save changes') : t('Save quotation')}
           </button>
           <Link to={existing ? `/quotations/${existing.id}` : '/quotations'} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

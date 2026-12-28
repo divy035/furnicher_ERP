@@ -73,6 +73,12 @@ public sealed class UpdateTenantRequestValidator : AbstractValidator<DTOs.Tenant
             .Must(n => !TextInput.HasControlCharacters(n)).WithMessage("Name contains invalid characters.")
             .Must(n => TextInput.CleanLine(n)!.Length is >= 2 and <= TenantRules.NameMaxLength)
                 .WithMessage($"Business name must be 2-{TenantRules.NameMaxLength} characters.");
+        // The Admin fields are optional: empty = keep as is.
+        RuleFor(x => x.AdminUserName!).Length(3, 50)
+            .Matches("^[a-zA-Z0-9._-]+$").WithMessage("User name may contain only letters, digits, dot, dash and underscore.")
+            .When(x => !string.IsNullOrWhiteSpace(x.AdminUserName));
+        RuleFor(x => x.AdminFullName!).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.AdminFullName));
+        RuleFor(x => x.AdminPassword!).StrongPassword().When(x => !string.IsNullOrEmpty(x.AdminPassword));
     }
 }
 

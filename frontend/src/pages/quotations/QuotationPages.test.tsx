@@ -150,4 +150,21 @@ describe('Quotation sheet', () => {
     expect(screen.getByText('Authorised Signatory')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `/quotations/${QUOTATION_ID}/edit`)
   })
+
+  it('always prints in English, even when the screens are in Gujarati (only the buttons follow the language)', async () => {
+    window.localStorage.setItem('furniture-khata-language', 'gu')
+    server()
+    renderApp([`/quotations/${QUOTATION_ID}`])
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'OM INTERIOR' })).toBeInTheDocument()
+    expect(screen.getByText('QUOTATION')).toBeInTheDocument()
+    expect(screen.getByText('Pinkal Mewada | Mobile: 9898417939')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Item Description' })).toBeInTheDocument()
+    expect(screen.getByText('Grand Total')).toBeInTheDocument()
+    expect(screen.getByText('For OM INTERIOR')).toBeInTheDocument()
+    expect(screen.getByText('Authorised Signatory')).toBeInTheDocument()
+    expect(screen.getByText('QUOTATION').closest('[lang]')).toHaveAttribute('lang', 'en')
+    // The screen buttons around the sheet are in Gujarati.
+    expect(screen.getByRole('button', { name: 'પ્રિન્ટ / PDF તરીકે સાચવો' })).toBeInTheDocument()
+  })
 })

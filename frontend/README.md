@@ -25,11 +25,34 @@ React + TypeScript + Vite. **Phase 9 (foundation):** login, logout, protected pa
 | `/quotations` | Quotation list: search (number or party), dates, sort, pages | yes | |
 | `/quotations/new`, `/quotations/:id/edit` | Item, size in inches (L × W × D), nangs, rate → Sq. Ft. and amount worked out live; terms | yes | |
 | `/quotations/:id` | The quotation on the business letterhead (QUOTATION bar, To/Date, table, Grand Total, amount in words, terms, signatory), Print / Save as PDF | yes | |
-| `/settings` | Business details printed on quotations (name, owner, mobile, tagline, address, GSTIN) | view only | **Edit** |
-| `/platform/tenants` | **Super Admin only** ("Businesses"): list of businesses with login code and user count; **New business** (with its first Admin), Edit name/code, Deactivate / Activate. Business users get "Page not found"; the Super Admin sees no business screens. | no | no |
 | `/reports/outstanding` | Who owes money (or paid in advance): kind, search, minimum amount, sort, pages, totals | yes | CSV download |
 | `/reports/sales` | Sales per day or month for a period (cancelled invoices shown separately) | yes | CSV download |
 | `/reports/receipts` | Money received per day or month, split by payment mode (reversed payments shown separately) | yes | CSV download |
+| `/settings` | Business details printed on quotations (name, owner, mobile, tagline, address, GSTIN). Opened from the ⚙ menu → "Business details" (not in the sidebar). | view only | **Edit** |
+| `/platform` | **Super Admin only** ("Platform"): explains that businesses are managed through the API (`/api/v1/tenants`, Swagger); the app has no business-management screen. Business users get "Page not found"; the Super Admin sees no business screens. | no | no |
+
+**⚙ menu (top right, `src/components/SettingsMenu.tsx`).** Replaces the old Log out button. It opens a small
+panel with **Business details** (business users only; links to `/settings`), **Language** (English / ગુજરાતી /
+हिन्दी) and **Log out**. It closes with Escape (focus goes back to ⚙), a click outside, or after choosing Business
+details. The sidebar no longer has a Settings link.
+
+**Languages (`src/i18n/`).** Every screen text is written in English in the code and passed through
+`t('English text', { name })` from `useT()`; `translations.ts` maps that English text to `[Gujarati, Hindi]`. A
+text without a translation simply shows in English. Shared pieces (`TextField`/`SelectField` labels, hints,
+options and errors, `Notice`/`FormError` text, `Loading`/`LoadError`, `Pagination`) translate by themselves, so
+pages pass English. Table cells use `{...cell('Date')}` (`useCellLabel`): `data-label` stays English (CSS and tests
+use it), `data-title` is the translated label the phone layout shows. The language can also be chosen on the login
+page. The choice is saved as `localStorage["furniture-khata-language"]` (`gu`/`hi`; removed for English) — a
+display preference only. **Stays in English:** error messages that come from the server, CSV files, dates, and
+the amount in words.
+
+**Branding (OM INTERIOR).** The theme uses the logo's colours (`src/index.css` `:root`: teal `#23807D`, light teal
+`#3DB3AE`, slate `#2E3B3B`, grey `#5F6B6B`). `public/brand/om-interior-logo.svg` is the original logo file
+(unchanged) and is shown on the login and platform pages; `public/brand/om-interior-mark.svg` (= `public/favicon.svg`)
+is its round mark, used as the favicon and in the header. A **business's own logo** (added by the Super Admin
+through the API) is fetched once after login from `GET /api/v1/branding/logo` with the access token, kept only in
+memory as a `blob:` URL (`src/branding/TenantLogoProvider.tsx`), and shown next to the business name in the header,
+on the printed quotation letterhead and on printed invoices and receipts.
 
 Sales, payments and adjustments can only be added for **active** customers (the form is replaced by a short explanation otherwise).
 
@@ -175,3 +198,4 @@ Not included (not in the plan for this phase): a screen to manage staff accounts
 1. Add a page in `src/pages/` and a `<Route>` inside the protected group in `src/App.tsx`.
 2. Add a link in `src/components/AppLayout.tsx`.
 3. Call the API with `apiRequest<T>('/api/v1/...')`. Do not call `fetch` directly (it would miss the token and the refresh logic).
+4. Write screen texts in English inside `t('...')` (`const t = useT()`) and add their Gujarati and Hindi to `src/i18n/translations.ts` (before `// @@end`). A duplicate English key is a type error.

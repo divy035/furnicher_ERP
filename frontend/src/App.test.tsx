@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { installFakeApi, jsonResponse, problem, sampleSession, superAdminUser, type FakeHandler } from './test/fakeApi'
+import { describe, expect, it, vi } from 'vitest'
+import { installFakeApi, jsonResponse, problem, sampleSession, sampleUser, superAdminUser, type FakeHandler } from './test/fakeApi'
 import { customerRow, paged } from './test/fixtures'
 import { currentPath, renderApp, sessionHandlers, staffUser } from './test/renderApp'
 
@@ -144,22 +144,51 @@ describe('when nobody is logged in', () => {
       expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
     })
 
-    it('leaves the business code out for the platform owner and opens the business list', async () => {
+    it('leaves the business code out for the platform owner and opens the platform page (no business screen)', async () => {
       const api = serverWithoutSession({
         'POST /api/v1/auth/login': () => jsonResponse(200, sampleSession('t3', superAdminUser)),
-        'GET /api/v1/tenants': () => jsonResponse(200, []),
       })
       const user = renderApp(['/login'])
 
       await fillLogin(user, 'platform', 'Correct-Horse-1', '')
       await user.click(logInButton())
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Businesses' })).toBeInTheDocument()
-      expect(currentPath()).toBe('/platform/tenants')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Platform owner' })).toBeInTheDocument()
+      expect(currentPath()).toBe('/platform')
+      expect(screen.getByText('/api/v1/tenants')).toBeInTheDocument()
+      // Businesses are managed through the API only: the app never calls the tenant endpoints.
+      expect(api.calls.some((call) => call.path.startsWith('/api/v1/tenants'))).toBe(false)
+      expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent(/^Platform$/)
       expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toEqual({
         userName: 'platform',
         password: 'Correct-Horse-1',
       })
+    })
+
+    it('can switch the login page to Gujarati or Hindi before logging in, and the app opens in that language', async () => {
+      serverWithoutSession()
+      const user = renderApp(['/login'])
+      await screen.findByLabelText('User name')
+
+      expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+      await user.click(screen.getByRole('radio', { name: 'ગુજરાતી' }))
+
+      expect(screen.getByRole('button', { name: 'લૉગ ઇન' })).toBeInTheDocument()
+      expect(screen.getByLabelText('યુઝર નામ')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('radio', { name: 'हिन्दी' }))
+      await user.type(screen.getByLabelText('यूज़र नाम'), 'owner')
+      await user.click(screen.getByRole('button', { name: 'लॉग इन' }))
+      // The business code and password are still empty: the browser check answers in Hindi too.
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Enter your user name and password.')
+    })
+
+    it('shows the OM INTERIOR logo on the login page', async () => {
+      serverWithoutSession()
+      renderApp(['/login'])
+
+      const logo = await screen.findByRole('img', { name: /OM INTERIOR/ })
+      expect(logo).toHaveAttribute('src', '/brand/om-interior-logo.svg')
     })
 
     it('goes back to the page the visitor wanted, including its query', async () => {
@@ -294,10 +323,64 @@ describe('when a session exists', () => {
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Customers / Khata' })).toBeInTheDocument()
   })
 
+  describe('business logo', () => {
+    function stubObjectUrls() {
+      const created = vi.fn(() => 'blob:http://localhost/logo-1')
+      const revoked = vi.fn()
+      Object.defineProperty(URL, 'createObjectURL', { value: created, configurable: true, writable: true })
+      Object.defineProperty(URL, 'revokeObjectURL', { value: revoked, configurable: true, writable: true })
+      return { created, revoked }
+    }
+
+    it('shows the business logo next to the business name, fetched with the access token', async () => {
+      stubObjectUrls()
+      const withLogo = { ...sampleUser, tenant: { ...sampleUser.tenant!, hasLogo: true } }
+      const api = serverWithSession({
+        ...sessionHandlers(withLogo),
+        'GET /api/v1/branding/logo': () => new Response(new Blob(['png'], { type: 'image/png' }), { status: 200, headers: { 'Content-Type': 'image/png' } }),
+      })
+
+      renderApp(['/customers'])
+
+      const banner = await screen.findByRole('banner')
+      const logo = await within(banner).findByRole('img', { name: 'Sharma Furniture logo' })
+      expect(logo).toHaveAttribute('src', 'blob:http://localhost/logo-1')
+      expect(api.lastCall('GET /api/v1/branding/logo').headers.get('Authorization')).toBe('Bearer t1')
+      // The OM INTERIOR mark is always there too.
+      expect(banner.querySelector('img.brand-mark')).toHaveAttribute('src', '/brand/om-interior-mark.svg')
+    })
+
+    it('does not ask for a logo when the business has none, and shows just the name', async () => {
+      const api = serverWithSession()
+
+      renderApp(['/customers'])
+
+      const banner = await screen.findByRole('banner')
+      expect(within(banner).getByText('Sharma Furniture')).toBeInTheDocument()
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+      expect(within(banner).queryByRole('img', { name: /logo/ })).not.toBeInTheDocument()
+      expect(api.count('GET /api/v1/branding/logo')).toBe(0)
+    })
+
+    it('still works when the logo cannot be loaded', async () => {
+      stubObjectUrls()
+      const withLogo = { ...sampleUser, tenant: { ...sampleUser.tenant!, hasLogo: true } }
+      serverWithSession({ ...sessionHandlers(withLogo), 'GET /api/v1/branding/logo': () => problem(404, 'Not found') })
+
+      renderApp(['/customers'])
+
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+      const banner = screen.getByRole('banner')
+      expect(within(banner).getByText('Sharma Furniture')).toBeInTheDocument()
+      expect(within(banner).queryByRole('img', { name: /logo/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
   it.each([
     ['an Admin', undefined],
     ['a Staff user', staffUser],
-  ])('shows %s the whole menu: customers, items, invoices, receipts, quotations, reports and settings', async (_who, user) => {
+  ])('shows %s the whole menu: customers, items, invoices, receipts, quotations and reports (settings are in the ⚙ menu)', async (_who, user) => {
     serverWithSession(user ? sessionHandlers(user) : {})
 
     renderApp(['/customers'])
@@ -311,7 +394,6 @@ describe('when a session exists', () => {
       ['Receipts', '/payments'],
       ['Quotations', '/quotations'],
       ['Reports', '/reports'],
-      ['Settings', '/settings'],
     ])
   })
 
@@ -397,6 +479,7 @@ describe('when a session exists', () => {
     const user = renderApp(['/customers'])
     await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByLabelText('User name')).toBeInTheDocument()
@@ -410,9 +493,110 @@ describe('when a session exists', () => {
     await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
     api.fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(await screen.findByLabelText('User name')).toBeInTheDocument()
+  })
+
+  describe('the ⚙ settings menu', () => {
+    it('is closed at first; opens with Business details, the three languages and Log out; Escape closes it', async () => {
+      serverWithSession()
+      const user = renderApp(['/customers'])
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+
+      const gear = screen.getByRole('button', { name: 'Settings' })
+      expect(gear).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
+
+      await user.click(gear)
+      expect(gear).toHaveAttribute('aria-expanded', 'true')
+      const panel = within(screen.getByRole('group', { name: 'Settings' }))
+      expect(panel.getByRole('link', { name: 'Business details' })).toHaveAttribute('href', '/settings')
+      expect(panel.getAllByRole('radio').map((radio) => [radio.textContent, radio.getAttribute('aria-checked')])).toEqual([
+        ['English', 'true'],
+        ['ગુજરાતી', 'false'],
+        ['हिन्दी', 'false'],
+      ])
+      expect(panel.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('group', { name: 'Settings' })).not.toBeInTheDocument()
+      expect(gear).toHaveFocus()
+    })
+
+    it('opens the business details page and closes itself', async () => {
+      serverWithSession({
+        'GET /api/v1/settings/business': () =>
+          jsonResponse(200, { businessName: 'OM INTERIOR', ownerName: null, phone: null, tagline: null, email: null, address: null, gstNumber: null }),
+      })
+      const user = renderApp(['/customers'])
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+
+      await user.click(screen.getByRole('button', { name: 'Settings' }))
+      await user.click(screen.getByRole('link', { name: 'Business details' }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Business details' })).toBeInTheDocument()
+      expect(currentPath()).toBe('/settings')
+      expect(screen.queryByRole('group', { name: 'Settings' })).not.toBeInTheDocument()
+    })
+
+    it('switches the whole app to Gujarati and Hindi, remembers it in this browser, and back to English', async () => {
+      serverWithSession()
+      const user = renderApp(['/customers'])
+      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+
+      await user.click(screen.getByRole('button', { name: 'Settings' }))
+      await user.click(screen.getByRole('radio', { name: 'ગુજરાતી' }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'ગ્રાહકો / ખાતું' })).toBeInTheDocument()
+      expect(within(screen.getByRole('navigation', { name: 'મુખ્ય' })).getByRole('link', { name: 'વસ્તુઓ' })).toHaveAttribute('href', '/items')
+      expect(screen.getByRole('radio', { name: 'ગુજરાતી' })).toHaveAttribute('aria-checked', 'true')
+      expect(document.documentElement.lang).toBe('gu')
+      // Only the language choice is stored: no token, password or business data.
+      expect(window.localStorage.getItem('furniture-khata-language')).toBe('gu')
+      expect(window.localStorage.length + window.sessionStorage.length).toBe(1)
+
+      await user.click(screen.getByRole('radio', { name: 'हिन्दी' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'ग्राहक / खाता' })).toBeInTheDocument()
+      expect(document.documentElement.lang).toBe('hi')
+
+      await user.click(screen.getByRole('radio', { name: 'English' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
+      expect(window.localStorage.length).toBe(0)
+      expect(document.documentElement.lang).toBe('en')
+    })
+
+    it('opens in the language chosen earlier in this browser', async () => {
+      window.localStorage.setItem('furniture-khata-language', 'hi')
+      serverWithSession()
+
+      renderApp(['/customers'])
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'ग्राहक / खाता' })).toBeInTheDocument()
+    })
+
+    it('ignores a stored value that is not one of the three languages', async () => {
+      window.localStorage.setItem('furniture-khata-language', '<script>')
+      serverWithSession()
+
+      renderApp(['/customers'])
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
+    })
+
+    it('has no Business details for the platform owner (there is no business screen)', async () => {
+      installFakeApi({ ...sessionHandlers(superAdminUser) })
+      const user = renderApp(['/platform'])
+      await screen.findByRole('heading', { level: 1, name: 'Platform owner' })
+
+      await user.click(screen.getByRole('button', { name: 'Settings' }))
+
+      const panel = within(screen.getByRole('group', { name: 'Settings' }))
+      expect(panel.queryByRole('link', { name: 'Business details' })).not.toBeInTheDocument()
+      expect(panel.getAllByRole('radio')).toHaveLength(3)
+      expect(panel.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    })
   })
 
   it('returns to the login page when the session ends while the user is working', async () => {

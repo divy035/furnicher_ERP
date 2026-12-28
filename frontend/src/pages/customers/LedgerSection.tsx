@@ -10,6 +10,7 @@ import { TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { ReasonPanel } from '../../components/ReasonPanel'
 import { useApiData } from '../../hooks/useApiData'
+import { useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatDate } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 
@@ -44,6 +45,8 @@ function statusOf(balance: number): BalanceStatus {
  * By default the newest entries are shown first-in-view: the last page is opened.
  */
 export function LedgerSection({ customerId, onChanged }: { customerId: string; onChanged: (message: string) => void }) {
+  const t = useT()
+  const cell = useCellLabel()
   const isAdmin = useIsAdmin()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -95,7 +98,11 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
       await apiRequest<LedgerEntry>(`/api/v1/customers/${customerId}/ledger/${entry.id}/reverse`, { method: 'POST', body: { reason } })
       setReversingId(null)
       reload()
-      onChanged(`${entry.referenceNumber ?? 'The entry'} reversed. The khata now has a matching entry; nothing was deleted.`)
+      onChanged(
+        t('{reference} reversed. The khata now has a matching entry; nothing was deleted.', {
+          reference: entry.referenceNumber ?? t('The entry'),
+        }),
+      )
     } catch (caught) {
       setReverseError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
       if (caught instanceof ApiError && caught.status === 409) {
@@ -112,7 +119,7 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
   }
 
   function toggleType(type: LedgerEntryType, checked: boolean) {
-    changeFilter(() => setTypes((previous) => (checked ? [...previous, type] : previous.filter((t) => t !== type))))
+    changeFilter(() => setTypes((previous) => (checked ? [...previous, type] : previous.filter((item) => item !== type))))
   }
 
   function clearFilters() {
@@ -126,30 +133,30 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
 
   return (
     <section aria-labelledby="ledger-heading" className="ledger">
-      <h2 id="ledger-heading">Khata (ledger)</h2>
+      <h2 id="ledger-heading">{t('Khata (ledger)')}</h2>
 
-      <form className="toolbar ledger-filters" onSubmit={(event) => event.preventDefault()} aria-label="Ledger filters">
+      <form className="toolbar ledger-filters" onSubmit={(event) => event.preventDefault()} aria-label={t('Ledger filters')}>
         <TextField id="ledger-from" label="From date" type="date" value={from} onChange={(value) => changeFilter(() => setFrom(value))} />
         <TextField id="ledger-to" label="To date" type="date" value={to} onChange={(value) => changeFilter(() => setTo(value))} />
         <fieldset className="type-filter">
-          <legend>Show only</legend>
+          <legend>{t('Show only')}</legend>
           {TYPE_OPTIONS.map((option) => (
             <label key={option.value} className="checkbox-label">
               <input type="checkbox" checked={types.includes(option.value)} onChange={(event) => toggleType(option.value, event.target.checked)} />
-              {option.label}
+              {t(option.label)}
             </label>
           ))}
         </fieldset>
         {filtered && (
           <button type="button" className="button button-outline" onClick={clearFilters}>
-            Clear filters
+            {t('Clear filters')}
           </button>
         )}
       </form>
 
       {rangeInvalid && (
         <p className="field-error" role="alert">
-          The “From” date must be on or before the “To” date.
+          {t('The “From” date must be on or before the “To” date.')}
         </p>
       )}
       {error && <LoadError error={error} onRetry={reload} what="the khata" />}
@@ -159,32 +166,32 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
         <>
           {data.entries.totalCount === 0 ? (
             <div className="empty-state">
-              <p>{filtered ? 'No entries match these filters.' : 'No entries yet. Add a sale or record a payment to start this khata.'}</p>
+              <p>{filtered ? t('No entries match these filters.') : t('No entries yet. Add a sale or record a payment to start this khata.')}</p>
             </div>
           ) : (
             <>
               <div className="table-wrap">
                 <table className="data-table ledger-table">
-                  <caption className="sr-only">Ledger entries with running balance</caption>
+                  <caption className="sr-only">{t('Ledger entries with running balance')}</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Date</th>
-                      <th scope="col">Reference</th>
-                      <th scope="col">Description</th>
-                      <th scope="col" className="num">Charged (Debit)</th>
-                      <th scope="col" className="num">Received (Credit)</th>
-                      <th scope="col" className="num">Balance</th>
+                      <th scope="col">{t('Date')}</th>
+                      <th scope="col">{t('Reference')}</th>
+                      <th scope="col">{t('Description')}</th>
+                      <th scope="col" className="num">{t('Charged (Debit)')}</th>
+                      <th scope="col" className="num">{t('Received (Credit)')}</th>
+                      <th scope="col" className="num">{t('Balance')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.period.from && (
                       <tr className="ledger-row-brought">
-                        <td data-label="Date">{formatDate(data.period.from)}</td>
-                        <td data-label="Reference" />
-                        <td data-label="Description">Brought forward</td>
-                        <td data-label="Charged (Debit)" className="num" />
-                        <td data-label="Received (Credit)" className="num" />
-                        <td data-label="Balance" className="num">
+                        <td {...cell('Date')}>{formatDate(data.period.from)}</td>
+                        <td {...cell('Reference')} />
+                        <td {...cell('Description')}>{t('Brought forward')}</td>
+                        <td {...cell('Charged (Debit)')} className="num" />
+                        <td {...cell('Received (Credit)')} className="num" />
+                        <td {...cell('Balance')} className="num">
                           <BalanceAmount balance={data.period.broughtForward} status={statusOf(data.period.broughtForward)} />
                         </td>
                       </tr>
@@ -205,14 +212,16 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th scope="row" colSpan={3}>Totals for the entries shown</th>
-                      <td data-label="Charged (Debit)" className="num">{formatMoney(data.period.totalDebit)}</td>
-                      <td data-label="Received (Credit)" className="num">{formatMoney(data.period.totalCredit)}</td>
+                      <th scope="row" colSpan={3}>{t('Totals for the entries shown')}</th>
+                      <td {...cell('Charged (Debit)')} className="num">{formatMoney(data.period.totalDebit)}</td>
+                      <td {...cell('Received (Credit)')} className="num">{formatMoney(data.period.totalCredit)}</td>
                       <td />
                     </tr>
                     <tr>
-                      <th scope="row" colSpan={5}>{data.period.to ? `Balance at the end of ${formatDate(data.period.to)}` : 'Balance now'}</th>
-                      <td data-label="Balance" className="num">
+                      <th scope="row" colSpan={5}>
+                        {data.period.to ? t('Balance at the end of {date}', { date: formatDate(data.period.to) }) : t('Balance now')}
+                      </th>
+                      <td {...cell('Balance')} className="num">
                         <BalanceAmount balance={data.period.closingBalance} status={data.period.closingStatus} />
                       </td>
                     </tr>
@@ -226,7 +235,11 @@ export function LedgerSection({ customerId, onChanged }: { customerId: string; o
                 previousLabel="Older entries"
                 nextLabel="Newer entries"
                 onPage={setPage}
-                summary={`Entries ${(data.entries.page - 1) * data.entries.pageSize + 1}-${(data.entries.page - 1) * data.entries.pageSize + data.entries.items.length} of ${data.entries.totalCount}`}
+                summary={t('Entries {from}-{to} of {total}', {
+                  from: (data.entries.page - 1) * data.entries.pageSize + 1,
+                  to: (data.entries.page - 1) * data.entries.pageSize + data.entries.items.length,
+                  total: data.entries.totalCount,
+                })}
               />
             </>
           )}
@@ -261,28 +274,29 @@ function ReferenceCell({ entry }: { entry: LedgerEntry }) {
 }
 
 function LedgerRow({ entry, canReverse, isReversing, busy, error, onOpenReverse, onCancelReverse, onReverse }: LedgerRowProps) {
+  const t = useT()
+  const cell = useCellLabel()
   return (
     <>
       <tr>
-        <td data-label="Date">{formatDate(entry.entryDate)}</td>
-        <td data-label="Reference">
+        <td {...cell('Date')}>{formatDate(entry.entryDate)}</td>
+        <td {...cell('Reference')}>
           <ReferenceCell entry={entry} />
         </td>
-        <td data-label="Description">
-          <span>{entry.description}</span>{' '}
-          <span className="tag">{TYPE_LABELS[entry.entryType]}</span>
-          {entry.reversedByEntryId && <span className="tag tag-warning"> Reversed</span>}
-          {entry.reversesEntryId && <span className="tag"> Reversal</span>}
-          {entry.reason && <span className="ledger-reason muted small">Reason: {entry.reason}</span>}
+        <td {...cell('Description')}>
+          <span>{t(entry.description)}</span> <span className="tag">{t(TYPE_LABELS[entry.entryType])}</span>
+          {entry.reversedByEntryId && <span className="tag tag-warning"> {t('Reversed')}</span>}
+          {entry.reversesEntryId && <span className="tag"> {t('Reversal')}</span>}
+          {entry.reason && <span className="ledger-reason muted small">{t('Reason: {reason}', { reason: entry.reason })}</span>}
           {canReverse && !isReversing && (
             <button type="button" className="link-button ledger-reverse" onClick={onOpenReverse}>
-              Reverse this entry
+              {t('Reverse this entry')}
             </button>
           )}
         </td>
-        <td data-label="Charged (Debit)" className="num">{entry.debit > 0 ? formatMoney(entry.debit) : ''}</td>
-        <td data-label="Received (Credit)" className="num">{entry.credit > 0 ? formatMoney(entry.credit) : ''}</td>
-        <td data-label="Balance" className="num">
+        <td {...cell('Charged (Debit)')} className="num">{entry.debit > 0 ? formatMoney(entry.debit) : ''}</td>
+        <td {...cell('Received (Credit)')} className="num">{entry.credit > 0 ? formatMoney(entry.credit) : ''}</td>
+        <td {...cell('Balance')} className="num">
           <BalanceAmount balance={entry.balance} status={entry.balanceStatus} />
         </td>
       </tr>
@@ -290,7 +304,7 @@ function LedgerRow({ entry, canReverse, isReversing, busy, error, onOpenReverse,
         <tr className="ledger-action-row">
           <td colSpan={6}>
             <ReasonPanel
-              title={`Reverse ${entry.referenceNumber ?? 'this entry'}?`}
+              title={t('Reverse {reference}?', { reference: entry.referenceNumber ?? t('this entry') })}
               confirmLabel="Yes, reverse entry"
               busyLabel="Reversing…"
               busy={busy}
@@ -299,8 +313,9 @@ function LedgerRow({ entry, canReverse, isReversing, busy, error, onOpenReverse,
               onCancel={onCancelReverse}
             >
               <p>
-                The entry stays in the khata and a matching opposite entry is added, which cancels its effect on the balance. Nothing is deleted. This cannot be
-                undone: to apply it again, add a new adjustment.
+                {t(
+                  'The entry stays in the khata and a matching opposite entry is added, which cancels its effect on the balance. Nothing is deleted. This cannot be undone: to apply it again, add a new adjustment.',
+                )}
               </p>
             </ReasonPanel>
           </td>

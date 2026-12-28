@@ -1,3 +1,8 @@
+import { useT } from '../i18n/i18nContext'
+
+// Labels, hints, options and error messages are given in English and translated here, so every form follows
+// the chosen language. A text without a translation (a customer's name, a server message) stays as it is.
+
 interface FieldShared {
   id: string
   label: string
@@ -29,6 +34,7 @@ interface TextFieldProps extends FieldShared {
 
 /** A labelled text box (or text area) that shows its own error. */
 export function TextField(props: TextFieldProps) {
+  const t = useT()
   const { id, label, error, hint, required, disabled, value, onChange, multiline } = props
   const common = {
     id,
@@ -44,11 +50,11 @@ export function TextField(props: TextFieldProps) {
   return (
     <div className={`field${error ? ' field-invalid' : ''}`}>
       <label htmlFor={id} data-required={required ? 'true' : undefined}>
-        {label}
+        {t(label)}
       </label>
       {hint && (
         <p id={`${id}-hint`} className="field-hint">
-          {hint}
+          {t(hint)}
         </p>
       )}
       {multiline ? (
@@ -64,7 +70,7 @@ export function TextField(props: TextFieldProps) {
       )}
       {error && (
         <p id={`${id}-error`} className="field-error">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>
@@ -78,14 +84,15 @@ interface SelectFieldProps extends FieldShared {
 }
 
 export function SelectField({ id, label, error, hint, required, disabled, value, onChange, options }: SelectFieldProps) {
+  const t = useT()
   return (
     <div className={`field${error ? ' field-invalid' : ''}`}>
       <label htmlFor={id} data-required={required ? 'true' : undefined}>
-        {label}
+        {t(label)}
       </label>
       {hint && (
         <p id={`${id}-hint`} className="field-hint">
-          {hint}
+          {t(hint)}
         </p>
       )}
       <select
@@ -99,13 +106,13 @@ export function SelectField({ id, label, error, hint, required, disabled, value,
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </select>
       {error && (
         <p id={`${id}-error`} className="field-error">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

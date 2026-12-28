@@ -5,6 +5,7 @@ import { DateRangeFields, RangeProblem } from '../../components/DateRange'
 import { LoadError, Loading } from '../../components/Feedback'
 import { SelectField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
+import { useCellLabel, useT } from '../../i18n/i18nContext'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
 import { formatDate, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
@@ -23,6 +24,8 @@ const MODE_FILTER_OPTIONS = [{ value: '', label: 'Any mode' }, ...PAYMENT_MODE_O
  * shown separately. With no dates chosen, the server uses the 1st of this month until today.
  */
 export function ReceiptsReport() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, change } = useListParams()
   const from = readDate(params.get('from'))
   const to = readDate(params.get('to'))
@@ -46,16 +49,16 @@ export function ReceiptsReport() {
 
   return (
     <section aria-labelledby="receipts-report-heading">
-      <h2 id="receipts-report-heading">Receipts report</h2>
+      <h2 id="receipts-report-heading">{t('Receipts report')}</h2>
 
       {customerId && <CustomerFilterNote customerId={customerId} what="receipts" onShowAll={() => change({ customerId: '' })} />}
 
-      <form className="toolbar" onSubmit={(event) => event.preventDefault()} aria-label="Receipts report filters">
+      <form className="toolbar" onSubmit={(event) => event.preventDefault()} aria-label={t('Receipts report filters')}>
         <DateRangeFields idPrefix="receipts-report" what="Payment date" from={from} to={to} onFrom={(value) => change({ from: value })} onTo={(value) => change({ to: value })} />
         <SelectField id="receipts-report-mode" label="Payment mode" value={mode} onChange={(value) => change({ mode: value })} options={MODE_FILTER_OPTIONS} />
         <SelectField id="receipts-report-group" label="Group by" value={groupBy} onChange={(value) => change({ groupBy: value })} options={GROUP_OPTIONS} />
       </form>
-      {from === '' && to === '' && <p className="muted small">No dates chosen: showing this month so far.</p>}
+      {from === '' && to === '' && <p className="muted small">{t('No dates chosen: showing this month so far.')}</p>}
 
       {rangeInvalid && <RangeProblem />}
       {error && <LoadError error={error} onRetry={reload} what="the report" />}
@@ -64,44 +67,46 @@ export function ReceiptsReport() {
       {data && !rangeInvalid && (
         <div aria-busy={loading}>
           <p className="muted">
-            Payments dated {formatDate(data.from)} to {formatDate(data.to)}
+            {t('Payments dated {from} to {to}', { from: formatDate(data.from), to: formatDate(data.to) })}
           </p>
-          <dl className="balance-summary" aria-label="Receipts summary">
+          <dl className="balance-summary" aria-label={t('Receipts summary')}>
             <div>
-              <dt>Payments</dt>
+              <dt>{t('Payments')}</dt>
               <dd>{data.summary.paymentCount}</dd>
             </div>
             <div className="balance-main">
-              <dt>Total received</dt>
+              <dt>{t('Total received')}</dt>
               <dd>{formatMoney(data.summary.totalReceived)}</dd>
             </div>
           </dl>
           {data.summary.reversedPaymentCount > 0 && (
             <p className="muted">
-              Not counted above: {data.summary.reversedPaymentCount} reversed {data.summary.reversedPaymentCount === 1 ? 'payment' : 'payments'} worth{' '}
-              {formatMoney(data.summary.reversedTotal)}.
+              {t(data.summary.reversedPaymentCount === 1 ? 'Not counted above: {count} reversed payment worth {amount}.' : 'Not counted above: {count} reversed payments worth {amount}.', {
+                count: data.summary.reversedPaymentCount,
+                amount: formatMoney(data.summary.reversedTotal),
+              })}
             </p>
           )}
 
           {data.summary.byMode.length > 0 && (
             <>
-              <h3 className="report-subheading">By payment mode</h3>
+              <h3 className="report-subheading">{t('By payment mode')}</h3>
               <div className="table-wrap">
                 <table className="data-table card-table mode-table">
-                  <caption className="sr-only">Received money by payment mode</caption>
+                  <caption className="sr-only">{t('Received money by payment mode')}</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Paid by</th>
-                      <th scope="col" className="num">Payments</th>
-                      <th scope="col" className="num">Amount</th>
+                      <th scope="col">{t('Paid by')}</th>
+                      <th scope="col" className="num">{t('Payments')}</th>
+                      <th scope="col" className="num">{t('Amount')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.summary.byMode.map((row) => (
                       <tr key={row.mode}>
-                        <td data-label="Paid by">{modeLabel(row.mode)}</td>
-                        <td data-label="Payments" className="num">{row.paymentCount}</td>
-                        <td data-label="Amount" className="num">{formatMoney(row.amount)}</td>
+                        <td {...cell('Paid by')}>{t(modeLabel(row.mode))}</td>
+                        <td {...cell('Payments')} className="num">{row.paymentCount}</td>
+                        <td {...cell('Amount')} className="num">{formatMoney(row.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -110,34 +115,35 @@ export function ReceiptsReport() {
             </>
           )}
 
-          <h3 className="report-subheading">{groupBy === 'Day' ? 'Day by day' : 'Month by month'}</h3>
+          <h3 className="report-subheading">{t(groupBy === 'Day' ? 'Day by day' : 'Month by month')}</h3>
           {data.rows.length === 0 ? (
             <div className="empty-state">
-              <p>No payments in this period.</p>
+              <p>{t('No payments in this period.')}</p>
             </div>
           ) : (
             <div className="table-wrap report-rows">
               <table className="data-table card-table report-table">
-                <caption className="sr-only">Receipts {groupBy === 'Day' ? 'by day' : 'by month'}</caption>
+                <caption className="sr-only">{t(groupBy === 'Day' ? 'Receipts by day' : 'Receipts by month')}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{groupBy === 'Day' ? 'Day' : 'Month'}</th>
-                    <th scope="col" className="num">Payments</th>
-                    <th scope="col" className="num">Amount received</th>
+                    <th scope="col">{t(groupBy === 'Day' ? 'Day' : 'Month')}</th>
+                    <th scope="col" className="num">{t('Payments')}</th>
+                    <th scope="col" className="num">{t('Amount received')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.map((row) => (
                     <tr key={row.period}>
-                      <td data-label={groupBy === 'Day' ? 'Day' : 'Month'}>{row.label}</td>
-                      <td data-label="Payments" className="num">{row.paymentCount}</td>
-                      <td data-label="Amount received" className="num">{formatMoney(row.amount)}</td>
+                      <td {...cell(groupBy === 'Day' ? 'Day' : 'Month')}>{row.label}</td>
+                      <td {...cell('Payments')} className="num">{row.paymentCount}</td>
+                      <td {...cell('Amount received')} className="num">{formatMoney(row.amount)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}        </div>
+          )}
+        </div>
       )}
 
       {!rangeInvalid && <CsvDownload path={`/api/v1/reports/receipts.csv?${new URLSearchParams(filters)}`} label="Download CSV (every payment in this period)" />}

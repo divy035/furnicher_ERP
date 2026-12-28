@@ -8,6 +8,7 @@ import { ConfirmPanel, LoadError, Loading, Notice } from '../../components/Feedb
 import { useAuth } from '../../auth/useAuth'
 import { useApiData } from '../../hooks/useApiData'
 import { useFlashNotice } from '../../hooks/useFlashNotice'
+import { useT } from '../../i18n/i18nContext'
 import { formatUtcDate } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
@@ -23,6 +24,7 @@ export function CustomerDetailPage() {
 }
 
 function CustomerDetail({ customerId }: { customerId: string }) {
+  const t = useT()
   const { user } = useAuth()
   const isAdmin = user?.roles.includes('Admin') ?? false
   const [notice, dismissNotice] = useFlashNotice()
@@ -67,7 +69,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
   return (
     <article aria-labelledby="customer-heading">
       <p>
-        <Link to="/customers">← All customers</Link>
+        <Link to="/customers">{t('← All customers')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
@@ -78,72 +80,73 @@ function CustomerDetail({ customerId }: { customerId: string }) {
           <h1 id="customer-heading">{customer.name}</h1>
           <p className="muted">
             {customer.code} · {customer.phone}
-            {!customer.isActive && <span className="tag tag-warning"> Inactive</span>}
+            {!customer.isActive && <span className="tag tag-warning"> {t('Inactive')}</span>}
           </p>
         </div>
         <div className="button-row">
           {customer.isActive ? (
             <>
               <Link to={`/customers/${customer.id}/sale`} className="button button-primary button-inline">
-                + Add sale
+                {t('+ Add sale')}
               </Link>
               <Link to={`/customers/${customer.id}/payment`} className="button button-primary button-inline">
-                + Record payment
+                {t('+ Record payment')}
               </Link>
             </>
           ) : (
             <p className="muted">
-              This customer is inactive, so sales and payments cannot be added.{isAdmin ? ' Activate the customer to continue.' : ' Ask an Admin to activate the customer.'}
+              {t('This customer is inactive, so sales and payments cannot be added.')}{' '}
+              {isAdmin ? t('Activate the customer to continue.') : t('Ask an Admin to activate the customer.')}
             </p>
           )}
           <Link to={`/customers/${customer.id}/edit`} className="button button-outline button-inline">
-            Edit details
+            {t('Edit details')}
           </Link>
         </div>
       </div>
 
-      <nav className="button-row customer-links" aria-label="This customer's records">
+      <nav className="button-row customer-links" aria-label={t("This customer's records")}>
         <Link to={`/sales?customerId=${customer.id}`} className="button button-outline button-inline">
-          Invoices
+          {t('Invoices')}
         </Link>
         <Link to={`/payments?customerId=${customer.id}`} className="button button-outline button-inline">
-          Receipts
+          {t('Receipts')}
         </Link>
         {isAdmin && customer.isActive && (
           <Link to={`/customers/${customer.id}/adjustment`} className="button button-outline button-inline">
-            Add adjustment
+            {t('Add adjustment')}
           </Link>
         )}
       </nav>
 
-      <dl className="balance-summary" aria-label="Balance summary">
+      <dl className="balance-summary" aria-label={t('Balance summary')}>
         <div>
-          <dt>Total billed</dt>
+          <dt>{t('Total billed')}</dt>
           <dd>{formatMoney(balance.totalCharged)}</dd>
         </div>
         <div>
-          <dt>Total received</dt>
+          <dt>{t('Total received')}</dt>
           <dd>{formatMoney(balance.totalReceived)}</dd>
         </div>
         <div className="balance-main">
-          <dt>Balance</dt>
+          <dt>{t('Balance')}</dt>
           <dd>
             <BalanceAmount balance={balance.balance} status={balance.status} />
           </dd>
         </div>
       </dl>
 
-      <dl className="profile-list" aria-label="Customer details">
+      <dl className="profile-list" aria-label={t('Customer details')}>
         {profileRows
           .filter(([, value]) => value !== '')
           .map(([label, value]) => (
             <div key={label}>
-              <dt>{label}</dt>
+              <dt>{t(label)}</dt>
               <dd className="preserve-lines">{value}</dd>
             </div>
           ))}
         <div>
-          <dt>Customer since</dt>
+          <dt>{t('Customer since')}</dt>
           <dd>{formatUtcDate(customer.createdAtUtc)}</dd>
         </div>
       </dl>
@@ -153,7 +156,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
           {customer.isActive ? (
             confirmingDeactivate ? (
               <ConfirmPanel
-                title={`Deactivate ${customer.name}?`}
+                title={t('Deactivate {name}?', { name: customer.name })}
                 confirmLabel="Yes, deactivate"
                 busyLabel="Deactivating…"
                 busy={changingStatus}
@@ -165,23 +168,24 @@ function CustomerDetail({ customerId }: { customerId: string }) {
                 }}
               >
                 <p>
-                  They will no longer appear in the usual customer list, and no sales or payments can be added until you activate them again. Their history
-                  is kept. The balance must be ₹0.00 first.
+                  {t(
+                    'They will no longer appear in the usual customer list, and no sales or payments can be added until you activate them again. Their history is kept. The balance must be ₹0.00 first.',
+                  )}
                 </p>
               </ConfirmPanel>
             ) : (
               <button type="button" className="button button-outline" onClick={() => setConfirmingDeactivate(true)}>
-                Deactivate customer
+                {t('Deactivate customer')}
               </button>
             )
           ) : (
             <>
               <button type="button" className="button button-outline" onClick={() => changeStatus('activate')} disabled={changingStatus}>
-                {changingStatus ? 'Activating…' : 'Activate customer'}
+                {changingStatus ? t('Activating…') : t('Activate customer')}
               </button>
               {statusError && (
                 <p className="field-error" role="alert">
-                  {statusError}
+                  {t(statusError)}
                 </p>
               )}
             </>

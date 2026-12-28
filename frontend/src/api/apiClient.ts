@@ -170,6 +170,15 @@ export async function apiDownload(path: string, options: Omit<RequestOptions, 'a
   return { blob, fileName: fileNameFrom(response.headers.get('content-disposition')) }
 }
 
+/**
+ * Fetches a protected image (the business logo) as a Blob. Like the CSV download, a plain <img src> cannot be
+ * used because the browser would not send the access token; the screen turns the Blob into an object URL.
+ */
+export async function apiImage(path: string, options: Omit<RequestOptions, 'accept' | 'body'> = {}): Promise<Blob> {
+  const response = await sendAuthorized(path, { ...options, accept: 'image/*' })
+  return response.blob()
+}
+
 /** The file name the server suggests in Content-Disposition, made safe to use as a file name. */
 export function fileNameFrom(header: string | null): string {
   const fallback = 'report.csv'

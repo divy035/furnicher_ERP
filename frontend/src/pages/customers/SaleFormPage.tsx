@@ -7,6 +7,7 @@ import { CustomerContext, CustomerGate } from '../../components/CustomerGate'
 import { FormError } from '../../components/Feedback'
 import { TextField } from '../../components/FormFields'
 import { ItemPicker } from '../../components/ItemPicker'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { formatMoney, formatQuantity, parseDecimal } from '../../lib/money'
 import { newRequestId, isGuid } from '../../lib/requestId'
@@ -43,6 +44,7 @@ interface FormErrors {
 }
 
 function SaleForm({ customer }: { customer: CustomerResponse }) {
+  const t = useT()
   const navigate = useNavigate()
   const today = todayInIndia()
   const nextKey = useRef(1)
@@ -152,7 +154,7 @@ function SaleForm({ customer }: { customer: CustomerResponse }) {
         body: { ...payload, clientRequestId: sentRequest.current.id },
       })
       navigate(`/customers/${customer.id}`, {
-        state: { notice: `Invoice ${sale.invoiceNumber} created for ${formatMoney(sale.grandTotal)}.` },
+        state: { notice: t('Invoice {number} created for {amount}.', { number: sale.invoiceNumber, amount: formatMoney(sale.grandTotal) }) },
       })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
@@ -167,15 +169,15 @@ function SaleForm({ customer }: { customer: CustomerResponse }) {
   const bannerExtra = fieldError(serverError, 'lines')
 
   return (
-    <section aria-label="New invoice">
+    <section aria-label={t('New invoice')}>
       <CustomerContext customer={customer} action="New invoice" />
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && (
           <FormError>
-            {serverError.message}
-            {bannerExtra ? ` ${bannerExtra}` : ''}
-            {serverError.isNetworkError && ' It is safe to press “Create invoice” again: the same invoice is never created twice.'}
+            {t(serverError.message)}
+            {bannerExtra ? ` ${t(bannerExtra)}` : ''}
+            {serverError.isNetworkError && ' ' + t('It is safe to press “Create invoice” again: the same invoice is never created twice.')}
           </FormError>
         )}
 
@@ -199,7 +201,7 @@ function SaleForm({ customer }: { customer: CustomerResponse }) {
           const shortOnStock = line.item?.tracksStock === true && quantity !== null && quantity > line.item.currentStock
           return (
             <fieldset key={line.key} className="line-card">
-              <legend>Item {index + 1}</legend>
+              <legend>{t('Item {number}', { number: index + 1 })}</legend>
               <ItemPicker
                 id={`line-${line.key}-item`}
                 label="Item"
@@ -236,39 +238,39 @@ function SaleForm({ customer }: { customer: CustomerResponse }) {
                   error={lineMessage(index, 'discount', 'discountAmount')}
                 />
                 <div className="line-total">
-                  <span className="small muted">Line total (estimate)</span>
+                  <span className="small muted">{t('Line total (estimate)')}</span>
                   <strong>{estimate && estimate.totalPaise >= 0n ? formatMoney(paiseToRupees(estimate.totalPaise)) : '—'}</strong>
                 </div>
               </div>
               {shortOnStock && line.item && (
                 <p className="field-hint" role="status">
-                  Only {formatQuantity(line.item.currentStock)} {line.item.unit} in stock when you chose this item. The invoice will be refused if the stock is not enough.
+                  {t('Only {quantity} {unit} in stock when you chose this item. The invoice will be refused if the stock is not enough.', { quantity: formatQuantity(line.item.currentStock), unit: line.item.unit })}
                 </p>
               )}
               <button type="button" className="button button-outline" onClick={() => removeLine(index)} disabled={lines.length === 1}>
-                Remove item {index + 1}
+                {t('Remove item {number}', { number: index + 1 })}
               </button>
             </fieldset>
           )
         })}
 
         <button type="button" className="button button-outline" onClick={addLine} disabled={lines.length >= MAX_LINES}>
-          + Add another item
+          {t('+ Add another item')}
         </button>
 
         <TextField id="sale-notes" label="Notes (optional)" multiline rows={2} maxLength={1000} value={notes} onChange={(value) => { setNotes(value); changed() }} error={fieldError(serverError, 'notes')} />
 
         <p className="estimate-total">
-          Estimated invoice total: <strong>{everyLineEstimated ? formatMoney(paiseToRupees(estimatedTotalPaise)) : '—'}</strong>
-          <span className="muted small"> The server works out the final amount when you save. No tax is added.</span>
+          {t('Estimated invoice total:')} <strong>{everyLineEstimated ? formatMoney(paiseToRupees(estimatedTotalPaise)) : '—'}</strong>
+          <span className="muted small"> {t('The server works out the final amount when you save. No tax is added.')}</span>
         </p>
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Creating invoice…' : 'Create invoice'}
+            {submitting ? t('Creating invoice…') : t('Create invoice')}
           </button>
           <Link to={`/customers/${customer.id}`} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

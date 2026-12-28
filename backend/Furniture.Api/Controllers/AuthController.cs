@@ -19,7 +19,8 @@ namespace Furniture.Api.Controllers;
 public sealed class AuthController(
     IAuthService authService,
     ICurrentUser currentUser,
-    IOptions<AuthCookieSettings> cookieOptions) : ControllerBase
+    IOptions<AuthCookieSettings> cookieOptions,
+    IOptions<Furniture.Infrastructure.Identity.AccountLockoutSettings> lockoutOptions) : ControllerBase
 {
     /// <summary>Header that refresh/logout requests must include (CSRF protection for the cookie).</summary>
     public const string CsrfHeaderName = "X-CSRF";
@@ -42,10 +43,13 @@ public sealed class AuthController(
         var session = await authService.LoginAsync(request, cancellationToken);
         if (session is null)
         {
+            var lockout = lockoutOptions.Value;
             return Problem(
                 statusCode: StatusCodes.Status401Unauthorized,
                 title: "Login failed",
-                detail: "Invalid user name or password. After 5 wrong attempts the account is locked for 15 minutes.");
+                detail: lockout.Enabled
+                    ? $"Invalid user name or password. After {lockout.MaxFailedAttempts} wrong attempts the account is locked for {lockout.LockoutMinutes} minutes."
+                    : "Invalid user name or password.");
         }
 
         return Ok(ToResponse(session));

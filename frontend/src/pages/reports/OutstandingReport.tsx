@@ -7,6 +7,7 @@ import { LoadError, Loading } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { readChoice, useListParams } from '../../hooks/useListParams'
 import { formatDate } from '../../lib/dates'
@@ -34,6 +35,8 @@ type SortKey = keyof typeof SORTS
  * worked out by the server. The summary counts every matching customer, not just this page.
  */
 export function OutstandingReport() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, page } = useListParams()
   const type = readChoice(params.get('type'), TYPE_OPTIONS.map((o) => o.value), 'Due')
   const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'balance')
@@ -68,7 +71,7 @@ export function OutstandingReport() {
 
   return (
     <section aria-labelledby="outstanding-heading">
-      <h2 id="outstanding-heading">Who owes (outstanding)</h2>
+      <h2 id="outstanding-heading">{t('Who owes (outstanding)')}</h2>
 
       <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
         <SelectField id="outstanding-type" label="Show" value={type} onChange={(value) => change({ type: value })} options={TYPE_OPTIONS} />
@@ -103,21 +106,21 @@ export function OutstandingReport() {
       {!error && !data && <Loading what="the report" />}
 
       {summary && (
-        <dl className="balance-summary" aria-label="Outstanding summary">
+        <dl className="balance-summary" aria-label={t('Outstanding summary')}>
           <div>
-            <dt>Customers in this report</dt>
+            <dt>{t('Customers in this report')}</dt>
             <dd>{summary.customerCount}</dd>
           </div>
           <div>
-            <dt>Total due from customers</dt>
+            <dt>{t('Total due from customers')}</dt>
             <dd className="balance-due">{formatMoney(summary.totalDue)}</dd>
           </div>
           <div>
-            <dt>Advance held for customers</dt>
+            <dt>{t('Advance held for customers')}</dt>
             <dd className="balance-advance">{formatMoney(summary.totalAdvance)}</dd>
           </div>
           <div>
-            <dt>Net (due minus advance)</dt>
+            <dt>{t('Net (due minus advance)')}</dt>
             <dd>{formatMoney(summary.netBalance)}</dd>
           </div>
         </dl>
@@ -125,7 +128,7 @@ export function OutstandingReport() {
 
       {data && data.customers.totalCount === 0 && (
         <div className="empty-state">
-          <p>No customers match this report.</p>
+          <p>{t('No customers match this report.')}</p>
         </div>
       )}
 
@@ -133,29 +136,29 @@ export function OutstandingReport() {
         <div aria-busy={loading}>
           <div className="table-wrap">
             <table className="data-table card-table outstanding-table">
-              <caption className="sr-only">Customers and their balances</caption>
+              <caption className="sr-only">{t('Customers and their balances')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Phone</th>
-                  <th scope="col" className="num">Balance</th>
-                  <th scope="col">Last sale</th>
-                  <th scope="col">Last payment</th>
+                  <th scope="col">{t('Customer')}</th>
+                  <th scope="col">{t('Phone')}</th>
+                  <th scope="col" className="num">{t('Balance')}</th>
+                  <th scope="col">{t('Last sale')}</th>
+                  <th scope="col">{t('Last payment')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.customers.items.map((row) => (
                   <tr key={row.customerId}>
-                    <td data-label="Customer">
+                    <td {...cell('Customer')}>
                       <Link to={`/customers/${row.customerId}`}>{row.name}</Link> <span className="muted small">{row.code}</span>
-                      {!row.isActive && <span className="tag"> Inactive</span>}
+                      {!row.isActive && <span className="tag"> {t('Inactive')}</span>}
                     </td>
-                    <td data-label="Phone">{row.phone}</td>
-                    <td data-label="Balance" className="num">
+                    <td {...cell('Phone')}>{row.phone}</td>
+                    <td {...cell('Balance')} className="num">
                       <BalanceAmount balance={row.balance} status={row.status} />
                     </td>
-                    <td data-label="Last sale">{row.lastSaleDate ? formatDate(row.lastSaleDate) : '—'}</td>
-                    <td data-label="Last payment">{row.lastPaymentDate ? formatDate(row.lastPaymentDate) : 'No payment yet'}</td>
+                    <td {...cell('Last sale')}>{row.lastSaleDate ? formatDate(row.lastSaleDate) : '—'}</td>
+                    <td {...cell('Last payment')}>{row.lastPaymentDate ? formatDate(row.lastPaymentDate) : t('No payment yet')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -166,7 +169,7 @@ export function OutstandingReport() {
             page={data.customers.page}
             totalPages={data.customers.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.customers.page - 1) * data.customers.pageSize + 1}-${(data.customers.page - 1) * data.customers.pageSize + data.customers.items.length} of ${data.customers.totalCount}`}
+            summary={showing(t, data.customers)}
           />
         </div>
       )}

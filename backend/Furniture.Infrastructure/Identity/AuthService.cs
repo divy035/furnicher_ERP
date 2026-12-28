@@ -23,9 +23,12 @@ public sealed class AuthService(
     ICurrentUser currentUser,
     ITenantContext tenantContext,
     IOptions<JwtSettings> jwtOptions,
+    IOptions<AccountLockoutSettings> lockoutOptions,
     TimeProvider clock,
     ILogger<AuthService> logger) : IAuthService
 {
+    private bool LockoutEnabled => lockoutOptions.Value.Enabled;
+
     // Used to spend the same time on unknown user names as on real ones,
     // so response timing doesn't reveal which user names exist.
     private static readonly Lazy<string> DummyPasswordHash = new(() =>
@@ -69,7 +72,8 @@ public sealed class AuthService(
             return null;
         }
 
-        if (await userManager.IsLockedOutAsync(user))
+        // Account lockout can be switched off (AccountLockout:Enabled = false, e.g. in Development).
+        if (LockoutEnabled && await userManager.IsLockedOutAsync(user))
         {
             await audit.LogAsync("Auth.LoginBlocked", "User", user.Id.ToString(), "Account is temporarily locked.",
                 user.Id, user.UserName, cancellationToken);
@@ -78,8 +82,12 @@ public sealed class AuthService(
 
         if (!await userManager.CheckPasswordAsync(user, request.Password))
         {
-            await userManager.AccessFailedAsync(user); // counts towards lockout
-            var lockedNow = await userManager.IsLockedOutAsync(user);
+            var lockedNow = false;
+            if (LockoutEnabled)
+            {
+                await userManager.AccessFailedAsync(user); // counts towards lockout
+                lockedNow = await userManager.IsLockedOutAsync(user);
+            }
             await audit.LogAsync(lockedNow ? "Auth.LockedOut" : "Auth.LoginFailed", "User", user.Id.ToString(),
                 lockedNow ? "Too many wrong passwords; account locked." : "Wrong password.",
                 user.Id, user.UserName, cancellationToken);
@@ -206,7 +214,8 @@ public sealed class AuthService(
     private async Task<TenantSummary?> TenantSummaryAsync(ApplicationUser user, CancellationToken cancellationToken) =>
         user.TenantId is { } tenantId
             ? await db.Tenants.AsNoTracking().Where(t => t.Id == tenantId)
-                .Select(t => new TenantSummary(t.Id, t.Code, t.Name)).SingleOrDefaultAsync(cancellationToken)
+                .Select(t => new TenantSummary(t.Id, t.Code, t.Name, db.TenantLogos.Any(l => l.TenantId == t.Id)))
+                .SingleOrDefaultAsync(cancellationToken)
             : null;
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)

@@ -57,6 +57,11 @@ if (args.Length > 0 && args[0] == CreateAdminCommand.SuperAdminName)
     Environment.ExitCode = await CreateAdminCommand.RunSuperAdminAsync(app.Services, args);
     return;
 }
+if (args.Length > 0 && args[0] == ResetPasswordCommand.Name)
+{
+    Environment.ExitCode = await ResetPasswordCommand.RunAsync(app.Services, args);
+    return;
+}
 if (args.Length > 0 && args[0] == MigrateCommand.Name)
 {
     Environment.ExitCode = await MigrateCommand.RunAsync(app.Services);

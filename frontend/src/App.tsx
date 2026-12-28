@@ -16,7 +16,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PaymentDetailPage } from './pages/payments/PaymentDetailPage'
 import { PaymentsPage } from './pages/payments/PaymentsPage'
-import { TenantsPage } from './pages/platform/TenantsPage'
+import { PlatformPage } from './pages/platform/PlatformPage'
 import { QuotationDetailPage } from './pages/quotations/QuotationDetailPage'
 import { QuotationFormPage } from './pages/quotations/QuotationFormPage'
 import { QuotationsPage } from './pages/quotations/QuotationsPage'
@@ -62,9 +62,10 @@ import { SalesPage } from './pages/sales/SalesPage'
  *   /reports/sales                   sales per day or month
  *   /reports/receipts                money received per day or month
  *
- *   /platform/tenants                Super Admin only: create / rename / switch off businesses (tenants)
+ *   /platform                        Super Admin only: explains that businesses (tenants) are managed through
+ *                                    the API (/api/v1/tenants, Swagger); there is no business screen in the app
  *
- * The platform Super Admin has no business, so every business screen sends them to /platform/tenants,
+ * The platform Super Admin has no business, so every business screen sends them to /platform,
  * and a business user who opens /platform/... sees "Page not found". The server enforces the same rules.
  *
  * What a Staff user may NOT do (cancel an invoice, reverse a payment, adjust stock or the khata, see cost
@@ -80,8 +81,7 @@ export function App() {
           <Route index element={<HomeRedirect />} />
 
           <Route path="platform" element={<SuperAdminOnly />}>
-            <Route index element={<Navigate to="tenants" replace />} />
-            <Route path="tenants" element={<TenantsPage />} />
+            <Route index element={<PlatformPage />} />
           </Route>
 
           <Route element={<BusinessOnly />}>
@@ -126,14 +126,14 @@ export function App() {
   )
 }
 
-/** After login: business users start at Customers / Khata, the Super Admin at the business list. */
+/** After login: business users start at Customers / Khata, the Super Admin at the platform page. */
 function HomeRedirect() {
-  return <Navigate to={useIsSuperAdmin() ? '/platform/tenants' : '/customers'} replace />
+  return <Navigate to={useIsSuperAdmin() ? '/platform' : '/customers'} replace />
 }
 
-/** Business screens. The Super Admin has no business data, so they are sent to their own screen. */
+/** Business screens. The Super Admin has no business data, so they are sent to their own page. */
 function BusinessOnly() {
-  return useIsSuperAdmin() ? <Navigate to="/platform/tenants" replace /> : <Outlet />
+  return useIsSuperAdmin() ? <Navigate to="/platform" replace /> : <Outlet />
 }
 
 /** Platform screens: only for the Super Admin (others see "Page not found", like an unknown URL). */

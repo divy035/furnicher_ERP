@@ -1,20 +1,31 @@
 /* Simple, readable, mobile-first styling. One file for now; screens can add their own later. */
 
+/*
+ * Colours of the OM INTERIOR logo (public/brand/om-interior-logo.svg):
+ *   teal #23807D ("OM", the dark end of the circle), light teal #3DB3AE (the line, the light end),
+ *   slate #2E3B3B ("INTERIOR"), grey #5F6B6B (the tagline).
+ * White text on --brand and --brand-dark, and --brand-dark / --muted text on white, all pass WCAG AA contrast.
+ */
 :root {
-  --brand: #7a4a21;
-  --brand-dark: #5c3818;
-  --brand-soft: #f6ede2;
-  --text: #1f2430;
-  --muted: #5b6270;
-  --border: #d9d3ca;
-  --page: #faf8f5;
+  --brand: #23807d;
+  --brand-dark: #1b6664;
+  --brand-light: #3db3ae;
+  --brand-soft: #e6f4f3;
+  --text: #2e3b3b;
+  --muted: #5f6b6b;
+  --border: #d3dedd;
+  --input-border: #7e8c8c;
+  --page: #f6f9f9;
+  --table-head: #edf3f3;
+  --tag: #e3ebea;
   --card: #ffffff;
   --danger: #b3261e;
   --danger-soft: #fdeceb;
   --ok: #1b6b34;
   --ok-soft: #e8f5ec;
 
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  /* Nirmala UI (Windows) and the Noto fonts show Gujarati and Hindi letters correctly. */
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Nirmala UI', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
@@ -72,19 +83,50 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.25rem;
-  padding: 0.6rem 1.25rem;
-  background: var(--brand);
-  color: #fff;
+  padding: 0.5rem 1.25rem;
+  background: var(--card);
+  color: var(--text);
+  /* the logo's line: light teal over teal */
+  border-bottom: 4px solid var(--brand-light);
+  box-shadow: inset 0 -2px 0 var(--brand);
 }
 
 .brand {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
   font-weight: 700;
   font-size: 1.15rem;
 }
 
-/* The logged-in user's business, next to the app name. */
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.brand-name {
+  color: var(--brand-dark);
+  letter-spacing: 0.02em;
+}
+
+/* The logged-in user's business (its own logo next to its name), after the app name. */
 .brand-business {
-  font-weight: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--border);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.brand-business-logo {
+  height: 36px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
 }
 
 .app-body {
@@ -144,6 +186,237 @@ a {
   font-weight: 600;
 }
 
+/* ---------- the header search (customers, items, invoices, receipts, quotations) ---------- */
+
+.global-search {
+  position: relative;
+  flex: 1 1 22rem;
+  max-width: 34rem;
+  min-width: 14rem;
+}
+
+.global-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.global-search-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem 0.5rem 2.3rem;
+  border: 1px solid var(--input-border);
+  border-radius: 999px;
+  background: var(--page);
+  font: inherit;
+  color: var(--text);
+}
+
+.global-search-input:focus {
+  background: #fff;
+  border-color: var(--brand);
+  outline: 2px solid var(--brand-light);
+  outline-offset: 1px;
+}
+
+.global-search-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  right: 0;
+  max-height: min(70vh, 34rem);
+  overflow-y: auto;
+  padding: 0.35rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--brand-light);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+
+.global-search-note {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  color: var(--muted);
+}
+
+.global-search-list,
+.global-search-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.global-search-group {
+  margin: 0.35rem 0 0.15rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-dark);
+}
+
+.global-search-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.global-search-option[aria-selected='true'] {
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+.global-search-title {
+  font-weight: 600;
+}
+
+.global-search-detail {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.global-search-more .global-search-title {
+  font-weight: 500;
+  color: var(--brand-dark);
+  text-decoration: underline;
+}
+
+@media (max-width: 760px) {
+  .global-search {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* ---------- the ⚙ settings menu (business details, language, log out) ---------- */
+
+.settings-menu {
+  position: relative;
+}
+
+.settings-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.settings-button:hover,
+.settings-button[aria-expanded='true'] {
+  background: var(--brand-soft);
+}
+
+.settings-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  width: 15rem;
+  padding: 0.4rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--brand-light);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+
+.settings-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-item:hover:not(:disabled) {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.settings-section {
+  margin: 0.25rem 0;
+  padding: 0.4rem 0.75rem 0.6rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-section-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.settings-languages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.settings-language {
+  min-height: 40px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-language:hover {
+  background: var(--brand-soft);
+}
+
+.settings-language[aria-checked='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+.settings-language[aria-checked='true']::after {
+  content: ' ✓';
+}
+
+.settings-logout {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.settings-item.settings-logout:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .role-badge {
   font-size: 0.75rem;
   padding: 0.1rem 0.5rem;
@@ -156,9 +429,9 @@ a {
   flex: 1;
   min-width: 0;
   width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1rem 1.25rem;
+  /* The content uses the whole width next to the menu (lists and tables fill the page, ERP-style).
+     Forms and the printable quotation keep their own comfortable width (.form-card, .quote-sheet). */
+  padding: 1rem 1.5rem;
 }
 
 .full-page-message {
@@ -202,6 +475,79 @@ a {
 .login-card {
   width: 100%;
   max-width: 380px;
+  border-top: 4px solid var(--brand-light);
+}
+
+.login-card h1 {
+  text-align: center;
+  color: var(--brand-dark);
+}
+
+.login-card h1 + .muted {
+  text-align: center;
+}
+
+.login-languages {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.login-language {
+  min-height: 36px;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.login-language[aria-checked='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+.login-logo {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  margin: 0 auto 0.5rem;
+}
+
+/* ---------- platform owner page ---------- */
+
+.platform-page {
+  max-width: 720px;
+}
+
+.platform-logo {
+  display: block;
+  width: 180px;
+  height: auto;
+  margin-bottom: 0.5rem;
+}
+
+.platform-page ol {
+  padding-left: 1.25rem;
+}
+
+.platform-page li {
+  margin-bottom: 0.35rem;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--tag);
 }
 
 .field {
@@ -221,7 +567,7 @@ a {
   font: inherit;
   min-height: 44px; /* comfortable to tap on a phone */
   padding: 0.5rem 0.75rem;
-  border: 1px solid #8b8478;
+  border: 1px solid var(--input-border);
   border-radius: 8px;
   background: #fff;
   width: 100%;
@@ -275,13 +621,13 @@ a {
 }
 
 .button-secondary {
-  background: transparent;
-  color: #fff;
-  border-color: rgb(255 255 255 / 0.7);
+  background: #fff;
+  color: var(--brand-dark);
+  border-color: var(--brand);
 }
 
 .button-secondary:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.15);
+  background: var(--brand-soft);
 }
 
 /* ---------- buttons that are links, and button variants ---------- */
@@ -419,7 +765,7 @@ strong.balance-advance {
   font-size: 0.75rem;
   padding: 0.05rem 0.4rem;
   border-radius: 4px;
-  background: #eee9e0;
+  background: var(--tag);
   color: var(--text);
   white-space: nowrap;
 }
@@ -451,7 +797,7 @@ strong.balance-advance {
 }
 
 .data-table thead th {
-  background: #f3efe8;
+  background: var(--table-head);
   font-size: 0.85rem;
   white-space: nowrap;
 }
@@ -468,7 +814,7 @@ strong.balance-advance {
 
 .data-table tfoot th,
 .data-table tfoot td {
-  background: #f3efe8;
+  background: var(--table-head);
   font-weight: 600;
   border-bottom: none;
 }
@@ -488,7 +834,7 @@ strong.balance-advance {
 }
 
 .ledger-row-brought td {
-  background: #faf6ef;
+  background: #f2f7f7;
   font-style: italic;
 }
 
@@ -691,7 +1037,7 @@ strong.balance-advance {
   padding: 0;
   list-style: none;
   background: #fff;
-  border: 1px solid #8b8478;
+  border: 1px solid var(--input-border);
   border-radius: 8px;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
@@ -703,7 +1049,7 @@ strong.balance-advance {
 .picker-option {
   padding: 0.6rem 0.75rem;
   cursor: pointer;
-  border-bottom: 1px solid #eee9e0;
+  border-bottom: 1px solid var(--tag);
 }
 
 .picker-option-active,
@@ -802,7 +1148,7 @@ strong.balance-advance {
   }
 
   .customers-table td::before {
-    content: attr(data-label);
+    content: attr(data-title);
     font-weight: 600;
     color: var(--muted);
     text-align: left;
@@ -848,7 +1194,7 @@ strong.balance-advance {
   }
 
   .ledger-table td::before {
-    content: attr(data-label);
+    content: attr(data-title);
     font-weight: 600;
     color: var(--muted);
     text-align: left;
@@ -883,7 +1229,7 @@ strong.balance-advance {
   }
 
   .ledger-table tfoot tr {
-    background: #f3efe8;
+    background: var(--table-head);
   }
 }
 
@@ -1071,7 +1417,7 @@ strong.balance-advance {
   }
 
   .card-table td::before {
-    content: attr(data-label);
+    content: attr(data-title);
     font-weight: 600;
     color: var(--muted);
     text-align: left;
@@ -1092,8 +1438,44 @@ strong.balance-advance {
   }
 }
 
+/* Only on paper: the business's logo and name above an invoice or receipt (the header bar is not printed). */
+.print-only {
+  display: none;
+}
+
+.print-letterhead {
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--brand);
+}
+
+.print-letterhead-logo {
+  max-height: 64px;
+  max-width: 180px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.print-letterhead-name {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
 /* A clean printout of an invoice or receipt: no navigation, buttons or filters. */
 @media print {
+  .print-only {
+    display: flex;
+  }
+
+  .print-letterhead {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
   .app-header,
   .app-sidebar,
   .no-print {
@@ -1177,6 +1559,16 @@ strong.balance-advance {
 
 .quote-letterhead p {
   margin: 0.1rem 0;
+}
+
+.quote-logo {
+  display: block;
+  max-height: 96px;
+  max-width: 220px;
+  width: auto;
+  height: auto;
+  margin: 0 auto 0.35rem;
+  object-fit: contain;
 }
 
 .quote-business {

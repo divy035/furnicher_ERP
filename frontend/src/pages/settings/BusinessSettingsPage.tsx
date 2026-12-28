@@ -6,6 +6,7 @@ import { useIsAdmin } from '../../auth/useAuth'
 import { FormError, LoadError, Loading, Notice } from '../../components/Feedback'
 import { TextField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
+import { useT } from '../../i18n/i18nContext'
 
 /**
  * The business details printed at the top of every quotation (name, owner, mobile, tagline, address, GSTIN).
@@ -23,6 +24,7 @@ export function BusinessSettingsPage() {
 }
 
 function BusinessForm({ profile }: { profile: BusinessProfile }) {
+  const t = useT()
   const isAdmin = useIsAdmin()
   const [form, setForm] = useState({
     businessName: profile.businessName,
@@ -77,10 +79,10 @@ function BusinessForm({ profile }: { profile: BusinessProfile }) {
 
   return (
     <section aria-labelledby="settings-heading">
-      <h1 id="settings-heading">Business details</h1>
-      <p className="muted">These are printed at the top of every quotation.</p>
-      {readOnly && <p className="muted small">Only an Admin can change these details.</p>}
-      {saved && <Notice onDismiss={() => setSaved(false)}>Business details saved.</Notice>}
+      <h1 id="settings-heading">{t('Business details')}</h1>
+      <p className="muted">{t('These are printed at the top of every quotation.')}</p>
+      {readOnly && <p className="muted small">{t('Only an Admin can change these details.')}</p>}
+      {saved && <Notice onDismiss={() => setSaved(false)}>{t('Business details saved.')}</Notice>}
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && <FormError>{serverError.message}</FormError>}
@@ -96,7 +98,7 @@ function BusinessForm({ profile }: { profile: BusinessProfile }) {
         {isAdmin && (
           <div className="button-row">
             <button type="submit" className="button button-primary button-inline" disabled={saving}>
-              {saving ? 'Saving…' : 'Save details'}
+              {saving ? t('Saving…') : t('Save details')}
             </button>
           </div>
         )}

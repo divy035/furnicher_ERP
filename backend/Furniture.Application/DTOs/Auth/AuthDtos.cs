@@ -9,8 +9,11 @@ public sealed record LoginRequest(string UserName, string Password, string? Tena
 /// <summary>What the client receives after login/refresh. The refresh token is NOT here — it is sent only as an HttpOnly cookie.</summary>
 public sealed record LoginResponse(string AccessToken, DateTime AccessTokenExpiresAtUtc, UserSummary User);
 
-/// <summary>The business a user belongs to (null for a Super Admin).</summary>
-public sealed record TenantSummary(Guid Id, string Code, string Name);
+/// <summary>
+/// The business a user belongs to (null for a Super Admin).
+/// hasLogo = a logo can be fetched from GET /api/v1/branding/logo.
+/// </summary>
+public sealed record TenantSummary(Guid Id, string Code, string Name, bool HasLogo = false);
 
 /// <summary>The logged-in user's basic details.</summary>
 public sealed record UserSummary(Guid Id, string UserName, string FullName, IReadOnlyList<string> Roles,

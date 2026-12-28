@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { fieldError, type ApiError } from '../api/ApiError'
+import { useT } from '../i18n/i18nContext'
 import { ConfirmPanel } from './Feedback'
 import { TextField } from './FormFields'
 
@@ -26,13 +27,14 @@ interface ReasonPanelProps {
  */
 export function ReasonPanel({ title, children, confirmLabel, busyLabel, busy, error, onConfirm, onCancel }: ReasonPanelProps) {
   const id = useId()
+  const t = useT()
   const [reason, setReason] = useState('')
   const [localError, setLocalError] = useState<string | undefined>()
 
   function confirm() {
     const trimmed = reason.trim()
     if (trimmed.length < REASON_MIN) {
-      setLocalError(`Write a reason of at least ${REASON_MIN} characters, so the history makes sense later.`)
+      setLocalError(t('Write a reason of at least {min} characters, so the history makes sense later.', { min: REASON_MIN }))
       return
     }
     setLocalError(undefined)

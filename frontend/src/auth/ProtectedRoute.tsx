@@ -14,7 +14,7 @@ export function ProtectedRoute() {
   const location = useLocation()
 
   if (status === 'loading') {
-    return <FullPageMessage>Loading…</FullPageMessage>
+    return <FullPageMessage>Loading…</FullPageMessage> // translated inside FullPageMessage
   }
   if (status === 'unauthenticated') {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />

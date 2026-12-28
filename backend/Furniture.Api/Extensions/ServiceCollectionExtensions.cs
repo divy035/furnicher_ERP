@@ -33,7 +33,11 @@ public static class ServiceCollectionExtensions
                 // A broken request body must never echo the program's own type names back to the caller
                 // ("could not be converted to Furniture.Application.DTOs...."). The message is generic instead.
                 options.AllowInputFormatterExceptionMessages = false;
-            });
+            })
+            // A file-upload action (IFormFile) would otherwise get an automatic "multipart only" rule that
+            // answers 415 BEFORE the login/role check. Without it the role check runs first, and a request
+            // without a file simply gets the action's own 400 "choose a file" message.
+            .ConfigureApiBehaviorOptions(options => options.SuppressConsumesConstraintForFormFileParameters = true);
 
         // Safe, standard error format (RFC 7807 "problem details") for every error response.
         services.AddProblemDetails(options =>

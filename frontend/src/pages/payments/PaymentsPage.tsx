@@ -7,6 +7,7 @@ import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatDate, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { PAYMENT_MODE_OPTIONS, modeLabel } from '../../lib/paymentModes'
@@ -37,6 +38,8 @@ const MODE_FILTER_OPTIONS = [{ value: '', label: 'Any mode' }, ...PAYMENT_MODE_O
  * "Reversed" tag: a receipt is never deleted, so the history always adds up.
  */
 export function PaymentsPage() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
   const status = readChoice(params.get('status'), STATUS_OPTIONS.map((o) => o.value), 'All')
   const mode = readChoice(params.get('mode'), PAYMENT_MODE_OPTIONS.map((o) => o.value as string), '')
@@ -72,7 +75,7 @@ export function PaymentsPage() {
   return (
     <section aria-labelledby="payments-heading">
       <div className="page-head">
-        <h1 id="payments-heading">Receipts</h1>
+        <h1 id="payments-heading">{t('Receipts')}</h1>
       </div>
 
       {customerId && <CustomerFilterNote customerId={customerId} what="receipts" onShowAll={() => change({ customerId: '' })} />}
@@ -107,18 +110,18 @@ export function PaymentsPage() {
         <div className="empty-state">
           {filtered ? (
             <>
-              <h2>No receipts match</h2>
-              <p>Nothing matches your search or filter.</p>
+              <h2>{t('No receipts match')}</h2>
+              <p>{t('Nothing matches your search or filter.')}</p>
               <button type="button" className="button button-outline" onClick={() => clearAll(['customerId'])}>
-                Clear search and filters
+                {t('Clear search and filters')}
               </button>
             </>
           ) : (
             <>
-              <h2>No receipts yet</h2>
-              <p>To record a payment, open a customer and press “+ Record payment”.</p>
+              <h2>{t('No receipts yet')}</h2>
+              <p>{t('To record a payment, open a customer and press “+ Record payment”.')}</p>
               <Link to="/customers" className="button button-primary button-inline">
-                Go to customers
+                {t('Go to customers')}
               </Link>
             </>
           )}
@@ -129,32 +132,32 @@ export function PaymentsPage() {
         <div aria-busy={list.loading}>
           <div className="table-wrap">
             <table className="data-table card-table payments-table">
-              <caption className="sr-only">Receipts</caption>
+              <caption className="sr-only">{t('Receipts')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Receipt</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col">Paid by</th>
-                  <th scope="col" className="num">Amount</th>
+                  <th scope="col">{t('Receipt')}</th>
+                  <th scope="col">{t('Date')}</th>
+                  <th scope="col">{t('Customer')}</th>
+                  <th scope="col">{t('Paid by')}</th>
+                  <th scope="col" className="num">{t('Amount')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((payment) => (
                   <tr key={payment.id}>
-                    <td data-label="Receipt">
+                    <td {...cell('Receipt')}>
                       <Link to={`/payments/${payment.id}`}>{payment.receiptNumber}</Link>
-                      {payment.status === 'Reversed' && <span className="tag tag-warning"> Reversed</span>}
+                      {payment.status === 'Reversed' && <span className="tag tag-warning"> {t('Reversed')}</span>}
                     </td>
-                    <td data-label="Date">{formatDate(payment.paymentDate)}</td>
-                    <td data-label="Customer">
+                    <td {...cell('Date')}>{formatDate(payment.paymentDate)}</td>
+                    <td {...cell('Customer')}>
                       <Link to={`/customers/${payment.customerId}`}>{payment.customerName}</Link> <span className="muted small">{payment.customerCode}</span>
                     </td>
-                    <td data-label="Paid by">
-                      {modeLabel(payment.mode)}
+                    <td {...cell('Paid by')}>
+                      {t(modeLabel(payment.mode))}
                       {payment.referenceNumber && <span className="muted small"> · {payment.referenceNumber}</span>}
                     </td>
-                    <td data-label="Amount" className="num">{formatMoney(payment.amount)}</td>
+                    <td {...cell('Amount')} className="num">{formatMoney(payment.amount)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -165,7 +168,7 @@ export function PaymentsPage() {
             page={data.page}
             totalPages={data.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+            summary={showing(t, data)}
           />
         </div>
       )}

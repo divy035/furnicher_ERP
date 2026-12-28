@@ -7,6 +7,7 @@ import { useIsAdmin } from '../../auth/useAuth'
 import { ConfirmPanel, LoadError, Loading, Notice } from '../../components/Feedback'
 import { useApiData } from '../../hooks/useApiData'
 import { useFlashNotice } from '../../hooks/useFlashNotice'
+import { useT } from '../../i18n/i18nContext'
 import { formatUtcDate } from '../../lib/dates'
 import { formatMoney, formatQuantity } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
@@ -25,6 +26,7 @@ export function ItemDetailPage() {
 type StockPanel = 'receive' | 'adjust' | null
 
 function ItemDetail({ itemId }: { itemId: string }) {
+  const t = useT()
   const isAdmin = useIsAdmin()
   const [notice, dismissNotice] = useFlashNotice()
   const { data: item, error, reload } = useApiData<ItemResponse>(`/api/v1/items/${itemId}`, { keepPreviousData: true })
@@ -66,7 +68,12 @@ function ItemDetail({ itemId }: { itemId: string }) {
     const moved = formatQuantity(Math.abs(change.quantityChange))
     setPanel(null)
     setStockNotice(
-      `${change.quantityChange >= 0 ? 'Added' : 'Removed'} ${moved} ${change.unit}. Stock of ${change.itemName} is now ${formatQuantity(change.currentStock)} ${change.unit}.`,
+      t(change.quantityChange >= 0 ? 'Added {quantity} {unit}. Stock of {item} is now {stock} {unit}.' : 'Removed {quantity} {unit}. Stock of {item} is now {stock} {unit}.', {
+        quantity: moved,
+        unit: change.unit,
+        item: change.itemName,
+        stock: formatQuantity(change.currentStock),
+      }),
     )
     setHistoryVersion((version) => version + 1)
     reload()
@@ -75,7 +82,7 @@ function ItemDetail({ itemId }: { itemId: string }) {
   return (
     <article aria-labelledby="item-heading">
       <p>
-        <Link to="/items">← All items</Link>
+        <Link to="/items">{t('← All items')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
@@ -87,58 +94,58 @@ function ItemDetail({ itemId }: { itemId: string }) {
           <p className="muted">
             {item.code}
             {item.categoryName && ` · ${item.categoryName}`}
-            {!item.isActive && <span className="tag tag-warning"> Inactive</span>}
+            {!item.isActive && <span className="tag tag-warning"> {t('Inactive')}</span>}
           </p>
         </div>
         <div className="button-row">
           {item.tracksStock && panel !== 'receive' && (
             <button type="button" className="button button-primary button-inline" onClick={() => setPanel('receive')}>
-              + Receive stock
+              {t('+ Receive stock')}
             </button>
           )}
           <Link to={`/items/${item.id}/edit`} className="button button-outline button-inline">
-            Edit details
+            {t('Edit details')}
           </Link>
         </div>
       </div>
 
-      <dl className="balance-summary" aria-label="Item summary">
+      <dl className="balance-summary" aria-label={t('Item summary')}>
         <div>
-          <dt>Selling price</dt>
+          <dt>{t('Selling price')}</dt>
           <dd>
             {formatMoney(item.sellingPrice)} <span className="muted small">/ {item.unit}</span>
           </dd>
         </div>
         {isAdmin && (
           <div>
-            <dt>Cost price</dt>
-            <dd>{item.costPrice === null ? 'Not set' : formatMoney(item.costPrice)}</dd>
+            <dt>{t('Cost price')}</dt>
+            <dd>{item.costPrice === null ? t('Not set') : formatMoney(item.costPrice)}</dd>
           </div>
         )}
         <div className="balance-main">
-          <dt>In stock</dt>
+          <dt>{t('In stock')}</dt>
           <dd>
             {item.tracksStock ? (
               <>
                 {formatQuantity(item.currentStock)} {item.unit}
-                {item.currentStock <= 0 && <span className="tag tag-warning"> Out of stock</span>}
+                {item.currentStock <= 0 && <span className="tag tag-warning"> {t('Out of stock')}</span>}
               </>
             ) : (
-              'Service (stock is not counted)'
+              t('Service (stock is not counted)')
             )}
           </dd>
         </div>
       </dl>
 
-      <dl className="profile-list" aria-label="Item details">
+      <dl className="profile-list" aria-label={t('Item details')}>
         {item.description && (
           <div>
-            <dt>Description</dt>
+            <dt>{t('Description')}</dt>
             <dd className="preserve-lines">{item.description}</dd>
           </div>
         )}
         <div>
-          <dt>Added on</dt>
+          <dt>{t('Added on')}</dt>
           <dd>{formatUtcDate(item.createdAtUtc)}</dd>
         </div>
       </dl>
@@ -151,23 +158,23 @@ function ItemDetail({ itemId }: { itemId: string }) {
           <div className="button-row">
             {item.tracksStock && panel !== 'adjust' && (
               <button type="button" className="button button-outline" onClick={() => setPanel('adjust')}>
-                Adjust stock
+                {t('Adjust stock')}
               </button>
             )}
             {item.isActive && !confirmingDeactivate && (
               <button type="button" className="button button-outline" onClick={() => setConfirmingDeactivate(true)}>
-                Deactivate item
+                {t('Deactivate item')}
               </button>
             )}
             {!item.isActive && (
               <button type="button" className="button button-outline" onClick={() => changeStatus('activate')} disabled={changingStatus}>
-                {changingStatus ? 'Activating…' : 'Activate item'}
+                {changingStatus ? t('Activating…') : t('Activate item')}
               </button>
             )}
           </div>
           {item.isActive && confirmingDeactivate && (
             <ConfirmPanel
-              title={`Deactivate ${item.name}?`}
+              title={t('Deactivate {name}?', { name: item.name })}
               confirmLabel="Yes, deactivate"
               busyLabel="Deactivating…"
               busy={changingStatus}
@@ -178,12 +185,12 @@ function ItemDetail({ itemId }: { itemId: string }) {
                 setStatusError(null)
               }}
             >
-              <p>It will no longer be offered when making new invoices. Old invoices and the stock history are kept. You can activate it again later.</p>
+              <p>{t('It will no longer be offered when making new invoices. Old invoices and the stock history are kept. You can activate it again later.')}</p>
             </ConfirmPanel>
           )}
           {!item.isActive && statusError && (
             <p className="field-error" role="alert">
-              {statusError}
+              {t(statusError)}
             </p>
           )}
         </div>

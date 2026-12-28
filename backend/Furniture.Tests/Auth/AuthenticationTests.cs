@@ -8,6 +8,7 @@ using Furniture.Application.Interfaces;
 using Furniture.Tests.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Furniture.Tests.Auth;
@@ -102,6 +103,31 @@ public sealed class AuthenticationTests(ApiFactory factory)
         var correctPasswordWhileLocked = await client.PostLoginAsync(user.UserName, user.Password);
 
         Assert.Equal(HttpStatusCode.Unauthorized, correctPasswordWhileLocked.StatusCode);
+    }
+
+    [Fact]
+    public async Task With_lockout_switched_off_many_wrong_passwords_never_block_the_account()
+    {
+        // AccountLockout:Enabled = false is what appsettings.Development.json uses on the developer's computer.
+        using var noLockout = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["AccountLockout:Enabled"] = "false" })));
+        var user = await factory.CreateUserAsync();
+        var client = noLockout.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        HttpResponseMessage wrong = null!;
+        for (var i = 0; i < 12; i++)
+        {
+            wrong = await client.PostLoginAsync(user.UserName, "Wrong-Passw0rd-1");
+            Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode); // still refused, of course
+        }
+        var problem = await wrong.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.DoesNotContain("locked", problem!.Detail);
+
+        var correct = await client.PostLoginAsync(user.UserName, user.Password);
+        Assert.Equal(HttpStatusCode.OK, correct.StatusCode);
     }
 
     [Fact]

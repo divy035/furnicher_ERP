@@ -6,6 +6,7 @@ import type { CustomerResponse } from '../../api/types'
 import { FormError, LoadError, Loading } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { isGuid } from '../../lib/requestId'
 import { parseDecimal } from '../../lib/money'
@@ -47,6 +48,7 @@ const OPENING_TYPE_OPTIONS = [
 type Errors = Partial<Record<'name' | 'phone' | 'email' | 'address' | 'notes' | 'openingAmount' | 'openingType' | 'openingDate' | 'openingNote', string>>
 
 function CustomerForm({ customer, onReload }: { customer: CustomerResponse | null; onReload: () => void }) {
+  const t = useT()
   const navigate = useNavigate()
   const editing = customer !== null
   const today = todayInIndia()
@@ -150,7 +152,7 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
             },
           })
       navigate(`/customers/${saved.id}`, {
-        state: { notice: customer ? 'Customer details saved.' : `Customer ${saved.code} (${saved.name}) added.` },
+        state: { notice: customer ? t('Customer details saved.') : t('Customer {code} ({name}) added.', { code: saved.code, name: saved.name }) },
       })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
@@ -163,24 +165,24 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
   return (
     <section aria-labelledby="form-heading">
       <p>
-        <Link to={backTo}>← {customer ? `Back to ${customer.name}` : 'Back to customers'}</Link>
+        <Link to={backTo}>{customer ? t('← Back to {name}', { name: customer.name }) : t('← Back to customers')}</Link>
       </p>
-      <h1 id="form-heading">{customer ? `Edit ${customer.name}` : 'New customer'}</h1>
+      <h1 id="form-heading">{customer ? t('Edit {name}', { name: customer.name }) : t('New customer')}</h1>
       {customer && (
         <p className="muted">
-          Customer code {customer.code}. The code and the balance cannot be changed here; the balance is worked out from sales and payments.
+          {t('Customer code {code}. The code and the balance cannot be changed here; the balance is worked out from sales and payments.', { code: customer.code })}
         </p>
       )}
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && !duplicatePhone && (
           <FormError>
-            {serverError.message}
+            {t(serverError.message)}
             {changedByOthers && (
               <>
                 {' '}
                 <button type="button" className="button button-outline" onClick={onReload}>
-                  Load the latest version
+                  {t('Load the latest version')}
                 </button>
               </>
             )}
@@ -205,7 +207,7 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
           <div className="field">
             <label className="checkbox-label">
               <input type="checkbox" checked={allowDuplicatePhone} onChange={(event) => setAllowDuplicatePhone(event.target.checked)} />
-              Save anyway: this phone number may be shared with another customer
+              {t('Save anyway: this phone number may be shared with another customer')}
             </label>
           </div>
         )}
@@ -215,10 +217,9 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
 
         {!editing && (
           <fieldset className="form-section">
-            <legend>Opening balance (optional)</legend>
+            <legend>{t('Opening balance (optional)')}</legend>
             <p className="muted small">
-              Only fill this in if the customer already owed money (or had paid in advance) before you started using this app. It is saved as a
-              dated entry in their khata and cannot be typed over later.
+              {t('Only fill this in if the customer already owed money (or had paid in advance) before you started using this app. It is saved as a dated entry in their khata and cannot be typed over later.')}
             </p>
             <TextField
               id="opening-amount"
@@ -259,10 +260,10 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Saving…' : 'Save customer'}
+            {submitting ? t('Saving…') : t('Save customer')}
           </button>
           <Link to={backTo} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

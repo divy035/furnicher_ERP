@@ -42,7 +42,8 @@ Stand-alone: AuditLogs (TenantId, no FK), BusinessSettings (one row per business
 | `ItemCategories` | Sofa, Bed, … | Name unique. |
 | `StockMovements` | Every stock change (+ in / − out) | Quantity ≠ 0. Immutable. Each sale line moves stock only once per movement type. |
 | `AuditLogs` | Who did what, and when | Immutable. Never stores secrets. No foreign key, so audit writes can never be blocked. |
-| `Tenants` | The businesses on this installation (multi-tenancy) | `Code` unique (the login "business code", 3–30 characters `a-z 0-9 -`). Deactivated, never deleted. Created by the Super Admin (or `create-admin --tenant`). |
+| `Tenants` | The businesses on this installation (multi-tenancy) | `Code` unique (the login "business code", 3–30 characters `a-z 0-9 -`). Never physically deleted: `DELETE /api/v1/tenants/{id}` is a **soft delete** (`DeletedAtUtc`, `DeletedByUserId` set; check `CK_Tenants_Deleted_NotActive`: a deleted business is always inactive). Created by the Super Admin through the API (or `create-admin --tenant`). |
+| `TenantLogos` | One logo per business (optional) | Key `TenantId` (FK to `Tenants`), `ContentType`, `Data` (bytes; check `CK_TenantLogos_Size`: 1 byte to 512 KB), `UpdatedAtUtc/By`. Replaced or removed by the Super Admin; changes are audited. Migration `AddTenantSoftDeleteAndLogo`. |
 | `BusinessSettings` | Business profile and switches | The key is `TenantId`: exactly one row per business. Defaults: negative stock **off**, advance payments **on**, tax **off**. |
 | `DocumentCounters` | Next number for customers, invoices, receipts, adjustments and quotations | Key (`TenantId`, `DocumentType`): every business numbers from 1 (C-00001, INV-000001 …). Updated in the same transaction as the record it numbers, so numbers have no gaps and are never duplicated. |
 | `AspNet*` | Identity: users, roles, logins | `AspNetUsers` stores only password **hashes**, plus `FullName`, `IsActive` and lockout data. `AspNetRoles` is seeded with `Admin` and `Staff`. |
@@ -154,7 +155,7 @@ Review the generated file before applying it. Never edit or delete a migration t
 | A business: `Tenants` row + its `BusinessSettings` row + its `DocumentCounters` (C-, INV-, RCPT-, ADJ-, QT-) | `TenantSetup.AddTenant`, when the Super Admin creates a business or `create-admin --tenant` runs | Per business, created together. |
 | Roles `Admin`, `Staff`, `SuperAdmin` | Migration (`HasData`) | All. Required configuration. |
 | Super Admin | `create-super-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
-| First administrator of a business | Super Admin screen, or `create-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
+| First administrator of a business | Super Admin through `POST /api/v1/tenants`, or `create-admin` command (see SETUP.md) | Run by a person; never seeded automatically. |
 | 5 categories + 3 sample items (codes start with `DEV-`, zero stock), in the oldest business only | `DevelopmentDataSeeder` at startup | **Development only**, and only when `Seed:DevelopmentData` is `true` in `appsettings.Development.json` |
 
 No customers, sales or payments are seeded. Those must go through the real workflows so the ledger stays correct.

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { CustomerResponse } from '../api/types'
 import { useApiData } from '../hooks/useApiData'
+import { useT } from '../i18n/i18nContext'
 import { isGuid } from '../lib/requestId'
 
 /**
@@ -8,13 +9,14 @@ import { isGuid } from '../lib/requestId'
  * ("Showing only Ramesh Kumar's invoices · Show all"). The filtering itself is done by the server.
  */
 export function CustomerFilterNote({ customerId, what, onShowAll }: { customerId: string; what: string; onShowAll: () => void }) {
+  const t = useT()
   const { data } = useApiData<CustomerResponse>(isGuid(customerId) ? `/api/v1/customers/${customerId}` : null)
   return (
     <p className="filter-note">
-      Showing only {what} of{' '}
-      {data ? <Link to={`/customers/${customerId}`}>{data.name}</Link> : 'one customer'}.{' '}
+      {t('Showing only {what} of', { what: t(what) })}{' '}
+      {data ? <Link to={`/customers/${customerId}`}>{data.name}</Link> : t('one customer')}.{' '}
       <button type="button" className="link-button" onClick={onShowAll}>
-        Show everyone
+        {t('Show everyone')}
       </button>
     </p>
   )

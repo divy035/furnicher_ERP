@@ -5,6 +5,8 @@ export interface TenantSummary {
   id: string
   code: string
   name: string
+  /** true when the platform owner has added this business's logo (fetch it from /api/v1/branding/logo). */
+  hasLogo?: boolean
 }
 
 export interface UserSummary {
@@ -15,16 +17,6 @@ export interface UserSummary {
   roles: string[]
   /** The user's business; null/absent only for the Super Admin. */
   tenant?: TenantSummary | null
-}
-
-/** One business on the platform (Super Admin screen). */
-export interface TenantResponse {
-  id: string
-  code: string
-  name: string
-  isActive: boolean
-  userCount: number
-  createdAtUtc: string
 }
 
 export interface LoginResponse {
@@ -420,5 +412,27 @@ export interface BusinessProfile {
   address: string | null
   gstNumber: string | null
   updatedAtUtc: string | null
+}
+
+// ------------------------------------------------------------------ header search (GET /api/v1/search?q=)
+
+export interface SearchResponse {
+  q: string
+  customers: Array<{ id: string; code: string; name: string; phone: string; isActive: boolean }>
+  /** No cost price: Staff use the search too. */
+  items: Array<{
+    id: string
+    code: string
+    name: string
+    categoryName: string | null
+    unit: string
+    sellingPrice: number
+    tracksStock: boolean
+    currentStock: number
+    isActive: boolean
+  }>
+  invoices: Array<{ id: string; invoiceNumber: string; invoiceDate: string; customerName: string; status: SaleStatus; grandTotal: number }>
+  receipts: Array<{ id: string; receiptNumber: string; paymentDate: string; customerName: string; status: PaymentStatus; amount: number }>
+  quotations: Array<{ id: string; quotationNumber: string; quotationDate: string; toName: string; grandTotal: number }>
 }
 

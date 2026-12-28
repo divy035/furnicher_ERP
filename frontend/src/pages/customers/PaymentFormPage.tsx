@@ -6,6 +6,7 @@ import type { CustomerResponse, PaymentMode, PaymentResponse } from '../../api/t
 import { CustomerContext, CustomerGate } from '../../components/CustomerGate'
 import { FormError } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { formatMoney, parseDecimal } from '../../lib/money'
 import { PAYMENT_MODE_OPTIONS } from '../../lib/paymentModes'
@@ -23,6 +24,7 @@ export function PaymentFormPage() {
 type Errors = Partial<Record<'amount' | 'reference', string>>
 
 function PaymentForm({ customer }: { customer: CustomerResponse }) {
+  const t = useT()
   const navigate = useNavigate()
   const today = todayInIndia()
   // Same idea as the invoice form: one id per distinct payment, reused only when the SAME payment is sent again.
@@ -57,7 +59,10 @@ function PaymentForm({ customer }: { customer: CustomerResponse }) {
     if (due <= 0) {
       amountHint = 'Nothing is due from this customer. This payment will be kept as advance credit, if advance payments are allowed.'
     } else if (typedAmount > due) {
-      amountHint = `More than the ${formatMoney(due)} due. The extra ${formatMoney(Math.round((typedAmount - due) * 100) / 100)} will be kept as advance credit, if advance payments are allowed.`
+      amountHint = t('More than the {due} due. The extra {extra} will be kept as advance credit, if advance payments are allowed.', {
+        due: formatMoney(due),
+        extra: formatMoney(Math.round((typedAmount - due) * 100) / 100),
+      })
     }
   }
 
@@ -100,9 +105,11 @@ function PaymentForm({ customer }: { customer: CustomerResponse }) {
       })
       const after = payment.customerBalance
       const balanceText =
-        after.status === 'Settled' ? 'Nothing is due now.' : `${formatMoney(Math.abs(after.balance))} ${after.status === 'Due' ? 'is still due' : 'is held as advance'}.`
+        after.status === 'Settled'
+          ? t('Nothing is due now.')
+          : t(after.status === 'Due' ? '{amount} is still due.' : '{amount} is held as advance.', { amount: formatMoney(Math.abs(after.balance)) })
       navigate(`/customers/${customer.id}`, {
-        state: { notice: `Receipt ${payment.receiptNumber}: ${formatMoney(payment.amount)} received. ${balanceText}` },
+        state: { notice: t('Receipt {number}: {amount} received.', { number: payment.receiptNumber, amount: formatMoney(payment.amount) }) + ' ' + balanceText },
       })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
@@ -111,14 +118,14 @@ function PaymentForm({ customer }: { customer: CustomerResponse }) {
   }
 
   return (
-    <section aria-label="Record payment">
+    <section aria-label={t('Record payment')}>
       <CustomerContext customer={customer} action="Record payment" />
 
       <form className="form-card" onSubmit={handleSubmit} noValidate>
         {serverError && (
           <FormError>
-            {serverError.message}
-            {serverError.isNetworkError && ' It is safe to press “Save payment” again: the same payment is never recorded twice.'}
+            {t(serverError.message)}
+            {serverError.isNetworkError && ' ' + t('It is safe to press “Save payment” again: the same payment is never recorded twice.')}
           </FormError>
         )}
 
@@ -166,10 +173,10 @@ function PaymentForm({ customer }: { customer: CustomerResponse }) {
 
         <div className="button-row">
           <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-            {submitting ? 'Saving payment…' : 'Save payment'}
+            {submitting ? t('Saving payment…') : t('Save payment')}
           </button>
           <Link to={`/customers/${customer.id}`} className="button button-outline button-inline">
-            Cancel
+            {t('Cancel')}
           </Link>
         </div>
       </form>

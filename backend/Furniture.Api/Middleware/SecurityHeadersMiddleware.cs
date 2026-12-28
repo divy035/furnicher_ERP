@@ -18,9 +18,11 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
     /// For the web app itself (index.html and its files, served by the API in production): only this
     /// site's own scripts, styles, images and fonts may load, and it may only talk to this site.
     /// So even if some page text were ever tricked into containing a script, the browser would not run it.
+    /// "blob:" images are the business logo: the app fetches it with the access token and shows it from memory
+    /// (an image can never run script, and blob: URLs can only be made by this page itself).
     /// </summary>
     internal const string PageContentSecurityPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; " +
         "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     public Task InvokeAsync(HttpContext context)
@@ -35,7 +37,11 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
             var path = context.Request.Path;
             if (path.StartsWithSegments("/api"))
             {
-                headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                // An endpoint may set its own (even stricter) policy, e.g. the logo file adds "sandbox".
+                if (!headers.ContainsKey("Content-Security-Policy"))
+                {
+                    headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                }
                 if (!headers.ContainsKey("Cache-Control"))
                 {
                     headers.CacheControl = "no-store";

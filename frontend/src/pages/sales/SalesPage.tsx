@@ -7,6 +7,7 @@ import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatDate, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
@@ -34,6 +35,8 @@ const STATUS_OPTIONS = [
  * deleted, so the history always adds up. Opened from a customer's page, it lists only that customer's invoices.
  */
 export function SalesPage() {
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
   const status = readChoice(params.get('status'), STATUS_OPTIONS.map((o) => o.value), 'All')
   const sort = readChoice(params.get('sort'), Object.keys(SORTS) as SortKey[], 'newest')
@@ -67,7 +70,7 @@ export function SalesPage() {
   return (
     <section aria-labelledby="sales-heading">
       <div className="page-head">
-        <h1 id="sales-heading">Invoices</h1>
+        <h1 id="sales-heading">{t('Invoices')}</h1>
       </div>
 
       {customerId && <CustomerFilterNote customerId={customerId} what="invoices" onShowAll={() => change({ customerId: '' })} />}
@@ -101,18 +104,18 @@ export function SalesPage() {
         <div className="empty-state">
           {filtered ? (
             <>
-              <h2>No invoices match</h2>
-              <p>Nothing matches your search or filter.</p>
+              <h2>{t('No invoices match')}</h2>
+              <p>{t('Nothing matches your search or filter.')}</p>
               <button type="button" className="button button-outline" onClick={() => clearAll(['customerId'])}>
-                Clear search and filters
+                {t('Clear search and filters')}
               </button>
             </>
           ) : (
             <>
-              <h2>No invoices yet</h2>
-              <p>To make an invoice, open a customer and press “+ Add sale”.</p>
+              <h2>{t('No invoices yet')}</h2>
+              <p>{t('To make an invoice, open a customer and press “+ Add sale”.')}</p>
               <Link to="/customers" className="button button-primary button-inline">
-                Go to customers
+                {t('Go to customers')}
               </Link>
             </>
           )}
@@ -123,29 +126,29 @@ export function SalesPage() {
         <div aria-busy={list.loading}>
           <div className="table-wrap">
             <table className="data-table card-table sales-table">
-              <caption className="sr-only">Invoices</caption>
+              <caption className="sr-only">{t('Invoices')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Invoice</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Customer</th>
-                  <th scope="col" className="num">Items</th>
-                  <th scope="col" className="num">Total</th>
+                  <th scope="col">{t('Invoice')}</th>
+                  <th scope="col">{t('Date')}</th>
+                  <th scope="col">{t('Customer')}</th>
+                  <th scope="col" className="num">{t('Items')}</th>
+                  <th scope="col" className="num">{t('Total')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((sale) => (
                   <tr key={sale.id}>
-                    <td data-label="Invoice">
+                    <td {...cell('Invoice')}>
                       <Link to={`/sales/${sale.id}`}>{sale.invoiceNumber}</Link>
-                      {sale.status === 'Cancelled' && <span className="tag tag-warning"> Cancelled</span>}
+                      {sale.status === 'Cancelled' && <span className="tag tag-warning"> {t('Cancelled')}</span>}
                     </td>
-                    <td data-label="Date">{formatDate(sale.invoiceDate)}</td>
-                    <td data-label="Customer">
+                    <td {...cell('Date')}>{formatDate(sale.invoiceDate)}</td>
+                    <td {...cell('Customer')}>
                       <Link to={`/customers/${sale.customerId}`}>{sale.customerName}</Link> <span className="muted small">{sale.customerCode}</span>
                     </td>
-                    <td data-label="Items" className="num">{sale.lineCount}</td>
-                    <td data-label="Total" className="num">{formatMoney(sale.grandTotal)}</td>
+                    <td {...cell('Items')} className="num">{sale.lineCount}</td>
+                    <td {...cell('Total')} className="num">{formatMoney(sale.grandTotal)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -156,7 +159,7 @@ export function SalesPage() {
             page={data.page}
             totalPages={data.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+            summary={showing(t, data)}
           />
         </div>
       )}

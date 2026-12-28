@@ -78,7 +78,7 @@ internal static class CreateAdminCommand
         }
     }
 
-    private static string? ReadPassword()
+    internal static string? ReadPassword()
     {
         if (Console.IsInputRedirected)
         {
@@ -174,13 +174,13 @@ internal static class CreateAdminCommand
         }
     }
 
-    private static string? GetOption(string[] args, string name)
+    internal static string? GetOption(string[] args, string name)
     {
         var index = Array.IndexOf(args, name);
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
 
-    private static string Prompt(string label)
+    internal static string Prompt(string label)
     {
         Console.Write(label);
         return Console.ReadLine()?.Trim() ?? string.Empty;

@@ -66,6 +66,21 @@ internal sealed class DocumentCounterConfiguration : IEntityTypeConfiguration<Do
     }
 }
 
+internal sealed class TenantLogoConfiguration : IEntityTypeConfiguration<TenantLogo>
+{
+    public void Configure(EntityTypeBuilder<TenantLogo> b)
+    {
+        // Largest logo: 512 KB (Application.Validators.LogoRules.MaxBytes) — keeps backups and page loads light.
+        b.ToTable("TenantLogos", t => t.HasCheckConstraint("CK_TenantLogos_Size",
+            $"DATALENGTH([Data]) BETWEEN 1 AND {Furniture.Application.Validators.LogoRules.MaxBytes}"));
+        b.HasKey(x => x.TenantId); // at most one logo per tenant
+        b.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Data).IsRequired();
+        b.HasOne<Tenant>().WithOne().HasForeignKey<TenantLogo>(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasUpdatedByUser();
+    }
+}
+
 internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> b)
@@ -75,6 +90,9 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(x => x.Code).HasMaxLength(30).IsRequired();
         b.HasIndex(x => x.Code).IsUnique(); // the login code identifies exactly one business
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Ignore(x => x.IsDeleted);
+        // A deleted tenant is never active (so nobody can log in to it).
+        b.ToTable(t => t.HasCheckConstraint("CK_Tenants_Deleted_NotActive", "[DeletedAtUtc] IS NULL OR [IsActive] = 0"));
 
         b.HasCreatedByUser();
         b.HasUpdatedByUser();

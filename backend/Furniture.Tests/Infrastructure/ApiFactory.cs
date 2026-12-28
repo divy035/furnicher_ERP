@@ -40,6 +40,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 // High limits so normal tests are never throttled; the rate-limit test lowers them.
                 ["RateLimiting:LoginPermitLimit"] = "1000",
                 ["RateLimiting:SensitivePermitLimit"] = "1000",
+                // appsettings.Development.json switches lockout OFF for the developer; the tests check the real rule.
+                ["AccountLockout:Enabled"] = "true",
                 // Many tests deliberately insert invalid rows; hide EF's expected error logs.
                 ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "None",
                 ["Logging:LogLevel:Microsoft.AspNetCore.HttpsPolicy"] = "None"

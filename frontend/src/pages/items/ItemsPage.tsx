@@ -6,6 +6,7 @@ import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, useListParams } from '../../hooks/useListParams'
+import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatMoney, formatQuantity } from '../../lib/money'
 
 const PAGE_SIZE = 20
@@ -40,6 +41,8 @@ const STOCK_OPTIONS = [
  */
 export function ItemsPage() {
   const isAdmin = useIsAdmin()
+  const t = useT()
+  const cell = useCellLabel()
   const { params, search, searchText, onSearchInput, change, clearAll, page } = useListParams()
   const status = readChoice(params.get('status'), STATUS_OPTIONS.map((o) => o.value), 'Active')
   const stock = readChoice(params.get('stock'), STOCK_OPTIONS.map((o) => o.value), 'All')
@@ -68,13 +71,13 @@ export function ItemsPage() {
   return (
     <section aria-labelledby="items-heading">
       <div className="page-head">
-        <h1 id="items-heading">Items &amp; stock</h1>
+        <h1 id="items-heading">{t('Items & stock')}</h1>
         <div className="button-row">
           <Link to="/items/categories" className="button button-outline button-inline">
-            Categories
+            {t('Categories')}
           </Link>
           <Link to="/items/new" className="button button-primary button-inline">
-            + New item
+            {t('+ New item')}
           </Link>
         </div>
       </div>
@@ -96,7 +99,7 @@ export function ItemsPage() {
           onChange={(value) => change({ categoryId: value })}
           options={[
             { value: '', label: 'All categories' },
-            ...(categories.data ?? []).map((category) => ({ value: category.id, label: category.isActive ? category.name : `${category.name} (inactive)` })),
+            ...(categories.data ?? []).map((category) => ({ value: category.id, label: category.isActive ? category.name : t('{name} (inactive)', { name: category.name }) })),
           ]}
         />
         <SelectField id="item-status" label="Show" value={status} onChange={(value) => change({ status: value })} options={STATUS_OPTIONS} />
@@ -117,18 +120,18 @@ export function ItemsPage() {
         <div className="empty-state">
           {filtered ? (
             <>
-              <h2>No items match</h2>
-              <p>Nothing matches your search or filter.</p>
+              <h2>{t('No items match')}</h2>
+              <p>{t('Nothing matches your search or filter.')}</p>
               <button type="button" className="button button-outline" onClick={() => clearAll()}>
-                Clear search and filters
+                {t('Clear search and filters')}
               </button>
             </>
           ) : (
             <>
-              <h2>No items yet</h2>
-              <p>Add the things you sell, with their price and opening stock, before making invoices.</p>
+              <h2>{t('No items yet')}</h2>
+              <p>{t('Add the things you sell, with their price and opening stock, before making invoices.')}</p>
               <Link to="/items/new" className="button button-primary button-inline">
-                + New item
+                {t('+ New item')}
               </Link>
             </>
           )}
@@ -139,47 +142,47 @@ export function ItemsPage() {
         <div aria-busy={list.loading}>
           <div className="table-wrap">
             <table className="data-table card-table items-table">
-              <caption className="sr-only">Items</caption>
+              <caption className="sr-only">{t('Items')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Item</th>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="num">Selling price</th>
-                  {isAdmin && <th scope="col" className="num">Cost price</th>}
-                  <th scope="col" className="num">In stock</th>
+                  <th scope="col">{t('Code')}</th>
+                  <th scope="col">{t('Item')}</th>
+                  <th scope="col">{t('Category')}</th>
+                  <th scope="col" className="num">{t('Selling price')}</th>
+                  {isAdmin && <th scope="col" className="num">{t('Cost price')}</th>}
+                  <th scope="col" className="num">{t('In stock')}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((item) => (
                   <tr key={item.id}>
-                    <td data-label="Code">{item.code}</td>
-                    <td data-label="Item">
+                    <td {...cell('Code')}>{item.code}</td>
+                    <td {...cell('Item')}>
                       <div className="cell-value">
                         <Link to={`/items/${item.id}`}>{item.name}</Link>
-                        {!item.isActive && <span className="tag"> Inactive</span>}
+                        {!item.isActive && <span className="tag"> {t('Inactive')}</span>}
                       </div>
                     </td>
-                    <td data-label="Category">{item.categoryName ?? ''}</td>
-                    <td data-label="Selling price" className="num">
+                    <td {...cell('Category')}>{item.categoryName ?? ''}</td>
+                    <td {...cell('Selling price')} className="num">
                       <div className="cell-value">
                         {formatMoney(item.sellingPrice)} <span className="muted small">/ {item.unit}</span>
                       </div>
                     </td>
                     {isAdmin && (
-                      <td data-label="Cost price" className="num">
+                      <td {...cell('Cost price')} className="num">
                         {item.costPrice === null ? '' : formatMoney(item.costPrice)}
                       </td>
                     )}
-                    <td data-label="In stock" className="num">
+                    <td {...cell('In stock')} className="num">
                       <div className="cell-value">
                         {item.tracksStock ? (
                           <>
                             {formatQuantity(item.currentStock)} {item.unit}
-                            {item.currentStock <= 0 && <span className="tag tag-warning"> Out of stock</span>}
+                            {item.currentStock <= 0 && <span className="tag tag-warning"> {t('Out of stock')}</span>}
                           </>
                         ) : (
-                          <span className="muted">Service</span>
+                          <span className="muted">{t('Service')}</span>
                         )}
                       </div>
                     </td>
@@ -193,7 +196,7 @@ export function ItemsPage() {
             page={data.page}
             totalPages={data.totalPages}
             onPage={(next) => change({ page: String(next) }, true)}
-            summary={`Showing ${(data.page - 1) * data.pageSize + 1}-${(data.page - 1) * data.pageSize + data.items.length} of ${data.totalCount}`}
+            summary={showing(t, data)}
           />
         </div>
       )}

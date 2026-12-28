@@ -4,6 +4,7 @@ using Furniture.Application.DTOs.Items;
 using Furniture.Application.DTOs.Ledger;
 using Furniture.Application.DTOs.Payments;
 using Furniture.Application.DTOs.Sales;
+using Furniture.Application.DTOs.Tenants;
 using Furniture.Application.DTOs.Users;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
@@ -32,10 +33,37 @@ internal sealed class RequestExamplesSchemaFilter : ISchemaFilter
     {
         if (type == typeof(LoginRequest))
         {
+            // tenantCode = the business code. Leave it out (or null) only for the Super Admin.
             return new OpenApiObject
             {
+                ["tenantCode"] = Str("main"),
                 ["userName"] = Str("divym"),
                 ["password"] = Str("YourPassword2026")
+            };
+        }
+
+        if (type == typeof(CreateTenantRequest))
+        {
+            return new OpenApiObject
+            {
+                ["code"] = Str("om-interior"),
+                ["name"] = Str("OM INTERIOR"),
+                ["adminUserName"] = Str("om"),
+                ["adminFullName"] = Str("Om Prakash"),
+                ["adminPassword"] = Str("OmInterior2026")
+            };
+        }
+
+        if (type == typeof(UpdateTenantRequest))
+        {
+            return new OpenApiObject
+            {
+                ["code"] = Str("om-interior"),
+                ["name"] = Str("OM INTERIOR & FURNITURE"),
+                ["isActive"] = new OpenApiBoolean(true),
+                ["adminUserName"] = Str("om"),
+                ["adminFullName"] = Str("Om Prakash"),
+                ["adminPassword"] = new OpenApiNull() // null = keep the current password
             };
         }
 

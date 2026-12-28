@@ -976,6 +976,12 @@ namespace Furniture.Infrastructure.Data.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -999,7 +1005,40 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("UpdatedByUserId");
 
-                    b.ToTable("Tenants", (string)null);
+                    b.ToTable("Tenants", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Tenants_Deleted_NotActive", "[DeletedAtUtc] IS NULL OR [IsActive] = 0");
+                        });
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.TenantLogo", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("TenantId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.ToTable("TenantLogos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TenantLogos_Size", "DATALENGTH([Data]) BETWEEN 1 AND 524288");
+                        });
                 });
 
             modelBuilder.Entity("Furniture.Infrastructure.Identity.ApplicationUser", b =>
@@ -1592,6 +1631,20 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Furniture.Domain.Entities.TenantLogo", b =>
+                {
+                    b.HasOne("Furniture.Domain.Entities.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("Furniture.Domain.Entities.TenantLogo", "TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.HasOne("Furniture.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

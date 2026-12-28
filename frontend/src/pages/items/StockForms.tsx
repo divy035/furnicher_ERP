@@ -4,6 +4,7 @@ import { ApiError, defaultMessage, fieldError } from '../../api/ApiError'
 import type { ItemResponse, StockChangeResponse } from '../../api/types'
 import { FormError } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
+import { useT } from '../../i18n/i18nContext'
 import { todayInIndia } from '../../lib/dates'
 import { parseDecimal } from '../../lib/money'
 
@@ -16,10 +17,11 @@ interface StockFormProps {
 type Errors = Partial<Record<'quantity' | 'reason' | 'date', string>>
 
 const NETWORK_HINT =
-  ' If you are not sure whether it was saved, look at the stock history below before trying again, so the stock is not changed twice.'
+  'If you are not sure whether it was saved, look at the stock history below before trying again, so the stock is not changed twice.'
 
 /** Add stock that arrived (for example a delivery from the supplier). Staff and Admin. */
 export function ReceiveStockForm({ item, onDone, onCancel }: StockFormProps) {
+  const t = useT()
   const today = todayInIndia()
   const [quantity, setQuantity] = useState('')
   const [date, setDate] = useState(today)
@@ -58,17 +60,17 @@ export function ReceiveStockForm({ item, onDone, onCancel }: StockFormProps) {
   }
 
   return (
-    <form className="form-card" onSubmit={handleSubmit} noValidate aria-label="Receive stock">
-      <h2>Receive stock</h2>
+    <form className="form-card" onSubmit={handleSubmit} noValidate aria-label={t('Receive stock')}>
+      <h2>{t('Receive stock')}</h2>
       {serverError && (
         <FormError>
-          {serverError.message}
-          {serverError.isNetworkError && NETWORK_HINT}
+          {t(serverError.message)}
+          {serverError.isNetworkError && ' ' + t(NETWORK_HINT)}
         </FormError>
       )}
       <TextField
         id="receive-quantity"
-        label={`Quantity received (${item.unit})`}
+        label={t('Quantity received ({unit})', { unit: item.unit })}
         required
         inputMode="decimal"
         autoComplete="off"
@@ -83,10 +85,10 @@ export function ReceiveStockForm({ item, onDone, onCancel }: StockFormProps) {
       <TextField id="receive-note" label="Note (optional)" maxLength={400} value={note} onChange={setNote} hint="For example the supplier or the delivery challan number." error={fieldError(serverError, 'note')} />
       <div className="button-row">
         <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-          {submitting ? 'Saving…' : 'Add to stock'}
+          {submitting ? t('Saving…') : t('Add to stock')}
         </button>
         <button type="button" className="button button-outline button-inline" onClick={onCancel} disabled={submitting}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>
@@ -100,6 +102,7 @@ const DIRECTIONS = [
 
 /** Correct the stock count with a permanent reason. Admin only. */
 export function AdjustStockForm({ item, onDone, onCancel }: StockFormProps) {
+  const t = useT()
   const today = todayInIndia()
   const [direction, setDirection] = useState('Decrease')
   const [quantity, setQuantity] = useState('')
@@ -142,22 +145,21 @@ export function AdjustStockForm({ item, onDone, onCancel }: StockFormProps) {
   }
 
   return (
-    <form className="form-card" onSubmit={handleSubmit} noValidate aria-label="Adjust stock">
-      <h2>Adjust stock</h2>
+    <form className="form-card" onSubmit={handleSubmit} noValidate aria-label={t('Adjust stock')}>
+      <h2>{t('Adjust stock')}</h2>
       <p className="muted small">
-        Use this only to correct a mistake. The change and your reason stay in the stock history forever. Stock that arrived from a supplier is added
-        with “Receive stock”.
+        {t('Use this only to correct a mistake. The change and your reason stay in the stock history forever. Stock that arrived from a supplier is added with “Receive stock”.')}
       </p>
       {serverError && (
         <FormError>
-          {serverError.message}
-          {serverError.isNetworkError && NETWORK_HINT}
+          {t(serverError.message)}
+          {serverError.isNetworkError && ' ' + t(NETWORK_HINT)}
         </FormError>
       )}
       <SelectField id="adjust-direction" label="What happened" required value={direction} onChange={setDirection} options={DIRECTIONS} error={fieldError(serverError, 'direction')} />
       <TextField
         id="adjust-quantity"
-        label={`Quantity (${item.unit})`}
+        label={t('Quantity ({unit})', { unit: item.unit })}
         required
         inputMode="decimal"
         autoComplete="off"
@@ -185,10 +187,10 @@ export function AdjustStockForm({ item, onDone, onCancel }: StockFormProps) {
       />
       <div className="button-row">
         <button type="submit" className="button button-primary button-inline" disabled={submitting}>
-          {submitting ? 'Saving…' : 'Save adjustment'}
+          {submitting ? t('Saving…') : t('Save adjustment')}
         </button>
         <button type="button" className="button button-outline button-inline" onClick={onCancel} disabled={submitting}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>

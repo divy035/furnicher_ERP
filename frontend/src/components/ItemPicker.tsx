@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { ItemListItem, PagedResult } from '../api/types'
 import { useApiData } from '../hooks/useApiData'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
+import { useT, type Translate } from '../i18n/i18nContext'
 import { formatMoney, formatQuantity } from '../lib/money'
 
 interface ItemPickerProps {
@@ -13,11 +14,11 @@ interface ItemPickerProps {
   disabled?: boolean
 }
 
-function stockText(item: ItemListItem): string {
+function stockText(t: Translate, item: ItemListItem): string {
   if (!item.tracksStock) {
-    return 'Service'
+    return t('Service')
   }
-  return item.currentStock > 0 ? `${formatQuantity(item.currentStock)} ${item.unit} in stock` : 'Out of stock'
+  return item.currentStock > 0 ? t('{quantity} {unit} in stock', { quantity: formatQuantity(item.currentStock), unit: item.unit }) : t('Out of stock')
 }
 
 /**
@@ -26,6 +27,7 @@ function stockText(item: ItemListItem): string {
  * "Change item" button.
  */
 export function ItemPicker({ id, label, value, onChange, error, disabled }: ItemPickerProps) {
+  const t = useT()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -81,12 +83,12 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
     return (
       <div className="field">
         <span className="field-label" id={`${id}-label`}>
-          {label}
+          {t(label)}
         </span>
         <div className="picker-selected" role="group" aria-labelledby={`${id}-label`}>
           <div>
             <strong>{value.name}</strong>
-            <span className="muted small"> {value.code} · {formatMoney(value.sellingPrice)} / {value.unit} · {stockText(value)}</span>
+            <span className="muted small"> {value.code} · {formatMoney(value.sellingPrice)} / {value.unit} · {stockText(t, value)}</span>
           </div>
           <button
             type="button"
@@ -97,7 +99,7 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
               onChange(null)
             }}
           >
-            Change item
+            {t('Change item')}
           </button>
         </div>
       </div>
@@ -107,7 +109,7 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
   return (
     <div className={`field picker${error ? ' field-invalid' : ''}`}>
       <label htmlFor={id} data-required="true">
-        {label}
+        {t(label)}
       </label>
       <input
         ref={inputRef}
@@ -115,7 +117,7 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
         type="text"
         role="combobox"
         autoComplete="off"
-        placeholder="Type an item code or name"
+        placeholder={t('Type an item code or name')}
         value={query}
         disabled={disabled}
         aria-expanded={open}
@@ -134,7 +136,7 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
         onKeyDown={handleKeyDown}
       />
       {/* onMouseDown keeps the cursor in the box, so the click on an option is not lost to the blur. */}
-      <ul id={listId} role="listbox" aria-label={`${label} suggestions`} className="picker-list" hidden={!open || items.length === 0} onMouseDown={(event) => event.preventDefault()}>
+      <ul id={listId} role="listbox" aria-label={t('{label} suggestions', { label: t(label) })} className="picker-list" hidden={!open || items.length === 0} onMouseDown={(event) => event.preventDefault()}>
         {items.map((item, index) => (
           <li
             key={item.id}
@@ -147,29 +149,29 @@ export function ItemPicker({ id, label, value, onChange, error, disabled }: Item
             <span className="picker-name">{item.name}</span>
             <span className="muted small">
               {' '}
-              {item.code} · {formatMoney(item.sellingPrice)} / {item.unit} · {stockText(item)}
+              {item.code} · {formatMoney(item.sellingPrice)} / {item.unit} · {stockText(t, item)}
             </span>
           </li>
         ))}
       </ul>
       {open && loading && items.length === 0 && (
         <p className="field-hint" role="status">
-          Searching…
+          {t('Searching…')}
         </p>
       )}
       {open && !loading && !loadError && items.length === 0 && (
         <p className="field-hint" role="status">
-          No active item matches.
+          {t('No active item matches.')}
         </p>
       )}
       {open && loadError && (
         <p className="field-error" role="status">
-          {loadError.message}
+          {t(loadError.message)}
         </p>
       )}
       {error && (
         <p id={errorId} className="field-error">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

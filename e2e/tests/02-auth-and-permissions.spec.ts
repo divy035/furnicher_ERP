@@ -58,6 +58,7 @@ test.describe('login, logout, sessions', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeVisible()
     await expect(page.url()).toContain('/customers')
 
+    await page.getByRole('button', { name: 'Settings' }).click() // Log out lives in the ⚙ menu
     await page.getByRole('button', { name: 'Log out' }).click()
     await page.waitForURL('**/login')
     expect((await context.cookies()).find((c) => c.name === 'fb_refresh' && c.value !== '')).toBeUndefined()

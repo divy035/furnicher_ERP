@@ -91,7 +91,7 @@ dotnet Furniture.Api.dll create-admin --tenant main --business-name "My Shop" --
 ```
 
 - `migrate` applies the database migrations. It is safe to run twice (the second time it says "already up to date"). It prints what it did and never prints the connection string.
-- `create-super-admin` makes the platform owner, who logs in with an **empty** business code and creates more businesses from the app (menu "Businesses"). It refuses when a Super Admin already exists. Skip it if this installation will only ever serve one business.
+- `create-super-admin` makes the platform owner, who logs in with an **empty** business code and creates more businesses through the API (`POST /api/v1/tenants`, see docs/SETUP.md "Manage businesses through the API"). Swagger is Development only, so in production call the API with a tool such as curl or Postman. It refuses when a Super Admin already exists. Skip it if this installation will only ever serve one business.
 - `create-admin` makes the first Admin of one business (business code `--tenant`, default `main`; the business is created if needed). It refuses when that business already has an Admin. The Admin then creates the other users inside the app, and they all log in with that business code.
 - Both ask for the password at a hidden prompt (twice).
 - **Upgrading an installation from before multi-tenancy:** take a backup first. The `AddMultiTenancy` migration moves all existing data and users into business code `main`; tell the users to type `main` in the new "Business code" box.

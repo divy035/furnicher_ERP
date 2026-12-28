@@ -5,9 +5,11 @@ import { ApiError, defaultMessage } from '../../api/ApiError'
 import type { SaleResponse } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
 import { LoadError, Loading, Notice } from '../../components/Feedback'
+import { PrintLetterhead } from '../../components/PrintLetterhead'
 import { ReasonPanel } from '../../components/ReasonPanel'
 import { useApiData } from '../../hooks/useApiData'
 import { useFlashNotice } from '../../hooks/useFlashNotice'
+import { useCellLabel, useT } from '../../i18n/i18nContext'
 import { formatDate, formatUtcDate } from '../../lib/dates'
 import { formatMoney, formatQuantity } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
@@ -22,6 +24,8 @@ export function SaleDetailPage() {
 }
 
 function SaleDetail({ saleId }: { saleId: string }) {
+  const t = useT()
+  const cell = useCellLabel()
   const isAdmin = useIsAdmin()
   const [notice, dismissNotice] = useFlashNotice()
   const { data: sale, error, reload } = useApiData<SaleResponse>(`/api/v1/sales/${saleId}`, { keepPreviousData: true })
@@ -47,7 +51,7 @@ function SaleDetail({ saleId }: { saleId: string }) {
     try {
       const cancelled = await apiRequest<SaleResponse>(`/api/v1/sales/${saleId}/cancel`, { method: 'POST', body: { reason } })
       setCancelling(false)
-      setDoneNotice(`Invoice ${cancelled.invoiceNumber} cancelled. The customer's khata was credited and the stock was put back.`)
+      setDoneNotice(t("Invoice {number} cancelled. The customer's khata was credited and the stock was put back.", { number: cancelled.invoiceNumber }))
       reload()
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
@@ -68,30 +72,31 @@ function SaleDetail({ saleId }: { saleId: string }) {
   return (
     <article aria-labelledby="sale-heading" className="document">
       <p className="no-print">
-        <Link to="/sales">← All invoices</Link>
+        <Link to="/sales">{t('← All invoices')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
       {doneNotice && <Notice onDismiss={() => setDoneNotice(null)}>{doneNotice}</Notice>}
 
+      <PrintLetterhead />
       <div className="page-head">
         <div>
-          <h1 id="sale-heading">Invoice {sale.invoiceNumber}</h1>
+          <h1 id="sale-heading">{t('Invoice {number}', { number: sale.invoiceNumber })}</h1>
           <p className="muted">
             {formatDate(sale.invoiceDate)}
-            {cancelled && <span className="tag tag-warning"> Cancelled</span>}
+            {cancelled && <span className="tag tag-warning"> {t('Cancelled')}</span>}
           </p>
         </div>
         <div className="button-row no-print">
           <button type="button" className="button button-outline button-inline" onClick={() => window.print()}>
-            Print
+            {t('Print')}
           </button>
         </div>
       </div>
 
-      <dl className="profile-list" aria-label="Invoice details">
+      <dl className="profile-list" aria-label={t('Invoice details')}>
         <div>
-          <dt>Customer</dt>
+          <dt>{t('Customer')}</dt>
           <dd>
             <Link to={`/customers/${sale.customer.id}`}>{sale.customer.name}</Link>
             <br />
@@ -102,29 +107,29 @@ function SaleDetail({ saleId }: { saleId: string }) {
         </div>
         {sale.notes && (
           <div>
-            <dt>Notes</dt>
+            <dt>{t('Notes')}</dt>
             <dd className="preserve-lines">{sale.notes}</dd>
           </div>
         )}
         <div>
-          <dt>Created</dt>
+          <dt>{t('Created')}</dt>
           <dd>
             {formatUtcDate(sale.createdAtUtc)}
-            {sale.createdBy && ` by ${sale.createdBy}`}
+            {sale.createdBy && ' ' + t('by {name}', { name: sale.createdBy })}
           </dd>
         </div>
       </dl>
 
       {cancelled && (
-        <div className="notice notice-warning" role="group" aria-label="Cancellation">
+        <div className="notice notice-warning" role="group" aria-label={t('Cancellation')}>
           <div>
-            <p className="confirm-title">This invoice was cancelled.</p>
+            <p className="confirm-title">{t('This invoice was cancelled.')}</p>
             <p>
-              Reason: <span className="preserve-lines">{sale.cancellationReason}</span>
+              {t('Reason:')} <span className="preserve-lines">{sale.cancellationReason}</span>
             </p>
             <p className="muted small">
-              {sale.cancellationDate && `On ${formatDate(sale.cancellationDate)}`}
-              {sale.cancelledBy && ` by ${sale.cancelledBy}`}. The amount below stays on record; the khata has an equal credit.
+              {sale.cancellationDate && t('On {date}', { date: formatDate(sale.cancellationDate) })}
+              {sale.cancelledBy && ' ' + t('by {name}', { name: sale.cancelledBy })}. {t('The amount below stays on record; the khata has an equal credit.')}
             </p>
           </div>
         </div>
@@ -132,55 +137,55 @@ function SaleDetail({ saleId }: { saleId: string }) {
 
       <div className="table-wrap">
         <table className="data-table card-table lines-table">
-          <caption className="sr-only">Items on the invoice</caption>
+          <caption className="sr-only">{t('Items on the invoice')}</caption>
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th scope="col">Item</th>
-              <th scope="col" className="num">Quantity</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col" className="num">Discount</th>
-              <th scope="col" className="num">Amount</th>
+              <th scope="col">{t('Item')}</th>
+              <th scope="col" className="num">{t('Quantity')}</th>
+              <th scope="col" className="num">{t('Price')}</th>
+              <th scope="col" className="num">{t('Discount')}</th>
+              <th scope="col" className="num">{t('Amount')}</th>
             </tr>
           </thead>
           <tbody>
             {sale.lines.map((line) => (
               <tr key={line.id}>
-                <td data-label="#">{line.lineNumber}</td>
-                <td data-label="Item">
+                <td {...cell('#')}>{line.lineNumber}</td>
+                <td {...cell('Item')}>
                   {line.itemName} <span className="muted small">{line.itemCode}</span>
                 </td>
-                <td data-label="Quantity" className="num">
+                <td {...cell('Quantity')} className="num">
                   {formatQuantity(line.quantity)} {line.unit}
                 </td>
-                <td data-label="Price" className="num">{formatMoney(line.unitPrice)}</td>
-                <td data-label="Discount" className="num">{line.discountAmount > 0 ? formatMoney(line.discountAmount) : ''}</td>
-                <td data-label="Amount" className="num">{formatMoney(line.lineTotal)}</td>
+                <td {...cell('Price')} className="num">{formatMoney(line.unitPrice)}</td>
+                <td {...cell('Discount')} className="num">{line.discountAmount > 0 ? formatMoney(line.discountAmount) : ''}</td>
+                <td {...cell('Amount')} className="num">{formatMoney(line.lineTotal)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <dl className="totals" aria-label="Invoice totals">
+      <dl className="totals" aria-label={t('Invoice totals')}>
         <div>
-          <dt>Sub-total</dt>
+          <dt>{t('Sub-total')}</dt>
           <dd>{formatMoney(sale.subTotal)}</dd>
         </div>
         {sale.discountTotal > 0 && (
           <div>
-            <dt>Discount</dt>
+            <dt>{t('Discount')}</dt>
             <dd>− {formatMoney(sale.discountTotal)}</dd>
           </div>
         )}
         {sale.taxTotal > 0 && (
           <div>
-            <dt>Tax</dt>
+            <dt>{t('Tax')}</dt>
             <dd>{formatMoney(sale.taxTotal)}</dd>
           </div>
         )}
         <div className="totals-grand">
-          <dt>Total</dt>
+          <dt>{t('Total')}</dt>
           <dd>{formatMoney(sale.grandTotal)}</dd>
         </div>
       </dl>
@@ -190,7 +195,7 @@ function SaleDetail({ saleId }: { saleId: string }) {
           {isAdmin ? (
             cancelling ? (
               <ReasonPanel
-                title={`Cancel invoice ${sale.invoiceNumber}?`}
+                title={t('Cancel invoice {number}?', { number: sale.invoiceNumber })}
                 confirmLabel="Yes, cancel invoice"
                 busyLabel="Cancelling…"
                 busy={busy}
@@ -202,17 +207,19 @@ function SaleDetail({ saleId }: { saleId: string }) {
                 }}
               >
                 <p>
-                  The invoice stays in the records as “Cancelled”; it is not deleted. The customer's khata gets a credit of {formatMoney(sale.grandTotal)} and the
-                  stock is put back. This cannot be undone: to sell again, make a new invoice.
+                  {t(
+                    "The invoice stays in the records as “Cancelled”; it is not deleted. The customer's khata gets a credit of {amount} and the stock is put back. This cannot be undone: to sell again, make a new invoice.",
+                    { amount: formatMoney(sale.grandTotal) },
+                  )}
                 </p>
               </ReasonPanel>
             ) : (
               <button type="button" className="button button-outline" onClick={() => setCancelling(true)}>
-                Cancel invoice
+                {t('Cancel invoice')}
               </button>
             )
           ) : (
-            <p className="muted small">Only an Admin can cancel an invoice.</p>
+            <p className="muted small">{t('Only an Admin can cancel an invoice.')}</p>
           )}
         </div>
       )}

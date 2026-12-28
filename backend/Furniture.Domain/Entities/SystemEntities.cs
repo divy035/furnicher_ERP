@@ -37,8 +37,31 @@ public class Tenant : Entity, ICreatedAudit, IUpdatedAudit
     /// <summary>A deactivated tenant's users cannot log in, and their open sessions stop working.</summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Soft delete: set when the Super Admin deletes the tenant. The row and ALL its data stay in the
+    /// database (so it can be restored); a deleted tenant is hidden from the list and nobody can log in.
+    /// </summary>
+    public DateTime? DeletedAtUtc { get; set; }
+    public Guid? DeletedByUserId { get; set; }
+    public bool IsDeleted => DeletedAtUtc is not null;
+
     public DateTime CreatedAtUtc { get; set; }
     public Guid? CreatedByUserId { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+    public Guid? UpdatedByUserId { get; set; }
+}
+
+/// <summary>
+/// A tenant's logo (at most one per tenant), shown next to the business name in the app and on quotations.
+/// Kept in its own table so the image bytes are never loaded when only the tenant row is needed
+/// (every login and every request reads the tenant row).
+/// </summary>
+public class TenantLogo : IUpdatedAudit, IReplaceableEntity // a logo may be removed or replaced
+{
+    public Guid TenantId { get; set; }
+    /// <summary>image/png, image/jpeg, image/webp or image/svg+xml (checked from the file's content, not its name).</summary>
+    public string ContentType { get; set; } = string.Empty;
+    public byte[] Data { get; set; } = [];
     public DateTime? UpdatedAtUtc { get; set; }
     public Guid? UpdatedByUserId { get; set; }
 }

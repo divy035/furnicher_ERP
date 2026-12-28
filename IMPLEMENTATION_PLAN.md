@@ -1219,12 +1219,60 @@ password**, existing data moved into the **first business**.
   `GET/POST /api/v1/tenants`, `GET/PUT /api/v1/tenants/{id}` (create a business together with its first Admin in
   one transaction; rename; change code; deactivate/activate). Sees no business data (403).
 - **Frontend:** "Business code" box on the login page (pre-filled from `/login?business=<code>`, nothing stored in the
-  browser); business name in the header; Super Admin menu "Businesses" (`/platform/tenants`).
+  browser); business name in the header; Super Admin menu "Businesses" (`/platform/tenants`) — replaced on
+  2026-12-28 by API-only management (see the next section).
 - **Migration `AddMultiTenancy`** (hand-checked): moves existing data/users into business `main`; `Down()` not supported
   (restore the backup instead). Applied to `FurnitureBusiness_Dev` on 2026-12-17 after a verified backup.
 - **Assumptions to confirm:** one Super Admin per installation; the Super Admin cannot open a business's data (no
   "log in as"); business code is 3–30 characters `a-z 0-9 -` and can be changed (its users must then type the new
   code); a deactivated business is never deleted; sample DEV items are seeded only into the oldest business.
+
+### Extra feature — Tenant CRUD API, logo and OM INTERIOR theme (added 2026-12-28)
+
+Requested: manage businesses **through the API** (create → log in → token → Authorize), not a screen in the app;
+add a business logo that shows next to the business name after login; the whole app themed on the OM INTERIOR logo.
+Choices made by the user: Super Admin token; **soft delete** with restore; remove the frontend "Businesses" screen;
+update can change everything including the main Admin's user name, full name and password.
+
+- **API (Super Admin only):** `GET /api/v1/tenants?includeDeleted`, `GET/POST`, `PUT {id}` (code, name, active,
+  admin user name/full name/password in one transaction; a new password revokes that Admin's sessions),
+  `DELETE {id}` (soft: switched off, `DeletedAtUtc/By` set, users logged out, data and code kept), `POST {id}/restore`,
+  `PUT/GET/DELETE {id}/logo` (multipart field `file`; PNG/JPEG/WEBP by magic bytes, or a safe SVG; max 512 KB).
+  Responses include the main Admin (never a password) and `hasLogo`. All audited.
+- **Business users:** `GET /api/v1/branding/logo` returns their own business's logo (sandboxed CSP, nosniff);
+  `user.tenant.hasLogo` in the login/refresh answer.
+- **Migration `AddTenantSoftDeleteAndLogo`** (additive only: 2 columns on `Tenants`, table `TenantLogos`, 2 check
+  constraints). Applied to `FurnitureBusiness_Dev` on 2026-12-28 after a verified backup.
+- **Frontend:** Businesses screen removed (Super Admin sees a "Platform" page pointing to the API); OM INTERIOR
+  colours, logo on the login page, mark as favicon/header icon; business logo next to the business name in the
+  header and on printed quotations, invoices and receipts. Page CSP now allows `img-src blob:` for that logo.
+- **Checks run:** backend 600/600, frontend 523/523 + typecheck + lint + build, live API check (Super Admin login →
+  list → bad create refused → logo upload → business login shows `hasLogo` → branding logo served → business Admin
+  refused on `/tenants` → logo removed again).
+- **Assumptions to confirm:** a deleted business's code stays reserved (restore it instead of re-creating); SVG
+  logos may not contain scripts, event handlers, outside links or `<foreignObject>`; logo max 512 KB; the app name
+  text stays "Furniture Khata" next to the OM INTERIOR mark.
+
+### Extra feature — ⚙ settings menu and three languages (added 2026-12-28)
+
+Requested: remove "Settings" from the sidebar; where Log out was, put a ⚙ icon that opens Log out and the language
+(English, Gujarati, Hindi). Choices made by the user: Business details move into the ⚙ menu; the **whole app** is
+translated (server messages stay English).
+
+- **⚙ menu** (`SettingsMenu.tsx`): Business details (business users only) → `/settings`, Language radio group,
+  Log out. Escape / outside click closes it. The sidebar Settings link is gone; `/settings` itself is unchanged.
+- **Languages** (`src/i18n/`): English text is the key, `translations.ts` holds `[Gujarati, Hindi]`; missing →
+  English. Every page, form, table, report, the quotation print sheet, invoice/receipt prints and the login page
+  (which has its own language switch). Saved only as `localStorage["furniture-khata-language"]` (`gu`/`hi`);
+  `<html lang>` follows the choice. No backend change.
+- **Stays English:** server error messages, CSV files, dates, amount in words, the default quotation terms text
+  (it is saved data, not a screen text).
+- **Checks run:** frontend 530/530 (new tests: ⚙ menu open/close/Escape, Business details link, Gujarati/Hindi
+  switch and memory, bad stored value ignored, no Business details for the Super Admin, login-page language) +
+  typecheck + lint + build. The e2e logout step was updated to open the ⚙ menu first but the e2e suite was **not**
+  re-run.
+- **Assumptions to confirm:** Gujarati/Hindi wording (written by Claude; a native speaker should read through the
+  main screens); printed quotations/invoices also follow the chosen language.
 
 ---
 
