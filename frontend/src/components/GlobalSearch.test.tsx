@@ -41,7 +41,7 @@ describe('the header search', () => {
 
     await user.type(box(), 'sharma')
 
-    await screen.findByRole('option', { name: /Ramesh Sharma/ })
+    await screen.findByRole('option', { name: /C-0007/ })
     const list = screen.getByRole('listbox', { name: 'Search results' })
     expect(within(list).getByRole('group', { name: 'Customers' })).toHaveTextContent('Ramesh Sharma')
     expect(within(list).getByRole('group', { name: 'Customers' })).toHaveTextContent('C-0007 · 9876543210')
@@ -87,7 +87,7 @@ describe('the header search', () => {
     await user.type(box(), 'sharma')
     await screen.findByRole('option', { name: /Sofa 3 seater/ })
     await user.keyboard('{ArrowDown}{ArrowDown}')
-    const chosen = screen.getByRole('option', { selected: true })
+    const chosen = within(screen.getByRole('listbox')).getByRole('option', { selected: true })
     expect(chosen).toHaveTextContent('Sofa 3 seater')
     expect(box()).toHaveAttribute('aria-activedescendant', chosen.id)
 
