@@ -17,6 +17,9 @@ This is the checklist for putting the Furniture Khata on a real computer or serv
 | **SQL Server Express / Standard** | Not LocalDB. LocalDB is for development only; the program warns at startup if it sees it. |
 | A website name | For example `khata.myshop.in`, pointing to the server. |
 | A **real HTTPS certificate** (`.pfx`) for that name | The login cookie is `Secure`, so the site only works over HTTPS. A self-signed certificate makes every browser show a warning. |
+| Windows fonts **Arial** and **Nirmala UI** | Used in the PDF downloads (Nirmala UI shows Gujarati and Hindi names, Arial shows ₹). Normal Windows 10/11 and Windows Server with Desktop Experience have them. On a server without them, PDFs still download but some letters may be missing. |
+
+**PDF library licence (QuestPDF): owner must confirm.** The PDF downloads use QuestPDF under its free *Community* licence. That licence is free only for a business (or individual) with **less than USD 1 million gross revenue per year**. A bigger business must buy a QuestPDF licence before going live. The Excel library (ClosedXML) is MIT and free for everyone.
 
 ## 2. Build the release (on the developer computer)
 

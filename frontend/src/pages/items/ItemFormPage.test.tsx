@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { UserSummary } from '../../api/types'
 import { bodyOf, installFakeApi, jsonResponse, problem, type FakeHandler } from '../../test/fakeApi'
@@ -39,7 +40,7 @@ describe('New item form', () => {
 
     typeInto('Item code', ' table-9 ')
     typeInto('Name', ' Oak Table ')
-    await user.selectOptions(screen.getByLabelText('Category (optional)'), CATEGORY_ID)
+    await chooseOption(user, screen.getByLabelText('Category (optional)'), CATEGORY_ID)
     typeInto('Unit', 'pcs')
     typeInto(/Selling price/, '15000.50')
     typeInto(/Cost price/, '9000')

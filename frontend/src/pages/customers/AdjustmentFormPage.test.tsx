@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { UserSummary } from '../../api/types'
 import { todayInIndia } from '../../lib/dates'
@@ -51,7 +52,7 @@ describe('Add adjustment', () => {
       [ADJUST]: () => jsonResponse(201, ledgerEntry({ entryType: 'Adjustment', referenceNumber: 'ADJ-000004', credit: 10000, balance: -1000, balanceStatus: 'Advance' })),
     })
 
-    await user.selectOptions(screen.getByLabelText('What should change'), 'DecreaseDue')
+    await chooseOption(user, screen.getByLabelText('What should change'), 'DecreaseDue')
     typeInto(/Amount/, '10000.50')
     typeInto('Reason', 'Goodwill write-off')
     await user.click(saveButton())

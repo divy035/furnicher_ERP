@@ -30,38 +30,52 @@ export function useListParams() {
   const [searchText, setSearchText] = useState(search)
   const pauseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latestSetParams = useRef(setParams)
+  // The router hands a setSearchParams callback the parameters of the last render, not the newest ones.
+  // When the paused search and a filter change land before React renders again, the second would wipe
+  // out the first. So every change starts from the newest parameters kept here.
+  const latestParams = useRef(params)
   useEffect(() => {
     latestSetParams.current = setParams
   })
+  useEffect(() => {
+    latestParams.current = params
+  }, [params])
   useEffect(() => () => clearTimeout(pauseTimer.current), [])
+
+  function update(make: (previous: URLSearchParams) => URLSearchParams, replace = false) {
+    const previous = latestParams.current
+    const next = make(previous)
+    if (next === previous) {
+      return
+    }
+    latestParams.current = next
+    latestSetParams.current(next, replace ? { replace: true } : undefined)
+  }
 
   function onSearchInput(text: string) {
     setSearchText(text)
     clearTimeout(pauseTimer.current)
     pauseTimer.current = setTimeout(() => {
       const wanted = text.trim()
-      latestSetParams.current(
-        (previous) => {
-          if ((previous.get('search') ?? '') === wanted) {
-            return previous
-          }
-          const next = new URLSearchParams(previous)
-          if (wanted) {
-            next.set('search', wanted)
-          } else {
-            next.delete('search')
-          }
-          next.delete('page') // a new search starts on the first page
-          return next
-        },
-        { replace: true },
-      )
+      update((previous) => {
+        if ((previous.get('search') ?? '') === wanted) {
+          return previous
+        }
+        const next = new URLSearchParams(previous)
+        if (wanted) {
+          next.set('search', wanted)
+        } else {
+          next.delete('search')
+        }
+        next.delete('page') // a new search starts on the first page
+        return next
+      }, true)
     }, 300)
   }
 
   /** Sets (or, for an empty value, removes) address parameters. Starts again on page 1 unless keepPage. */
   function change(changes: Record<string, string>, keepPage = false) {
-    setParams((previous) => {
+    update((previous) => {
       const next = new URLSearchParams(previous)
       for (const [key, value] of Object.entries(changes)) {
         if (value === '') {
@@ -81,7 +95,7 @@ export function useListParams() {
   function clearAll(keep: readonly string[] = []) {
     clearTimeout(pauseTimer.current)
     setSearchText('')
-    setParams((previous) => {
+    update((previous) => {
       const next = new URLSearchParams()
       for (const key of keep) {
         const value = previous.get(key)

@@ -8,7 +8,7 @@ export function NotFoundPage() {
       <h1>{t('Page not found')}</h1>
       <p className="muted">{t('This page does not exist.')}</p>
       <p>
-        <Link to="/customers">{t('Go to Customers / Khata')}</Link>
+        <Link to="/">{t('Go to the Dashboard')}</Link>
       </p>
     </section>
   )

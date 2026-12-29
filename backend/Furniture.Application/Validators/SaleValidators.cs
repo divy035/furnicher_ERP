@@ -79,6 +79,7 @@ public sealed class SaleListQueryValidator : AbstractValidator<SaleListQuery>
     public SaleListQueryValidator()
     {
         RuleFor(x => x.Search).MaximumLength(CustomerRules.SearchMaxLength);
+        RuleFor(x => x.SearchIn).IsInEnum();
         RuleFor(x => x.Status).IsInEnum();
         RuleFor(x => x.SortBy).IsInEnum();
         RuleFor(x => x.SortDirection).IsInEnum();

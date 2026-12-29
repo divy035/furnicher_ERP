@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { apiRequest } from '../../api/apiClient'
 import { ApiError, defaultMessage, fieldError } from '../../api/ApiError'
 import type { CustomerResponse } from '../../api/types'
@@ -47,16 +47,25 @@ const OPENING_TYPE_OPTIONS = [
 
 type Errors = Partial<Record<'name' | 'phone' | 'email' | 'address' | 'notes' | 'openingAmount' | 'openingType' | 'openingDate' | 'openingNote', string>>
 
+/** Text from the address bar used to pre-fill a box: trimmed and never longer than the box allows. */
+function prefill(params: URLSearchParams, key: string, max: number): string {
+  return (params.get(key) ?? '').trim().slice(0, max)
+}
+
 function CustomerForm({ customer, onReload }: { customer: CustomerResponse | null; onReload: () => void }) {
   const t = useT()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const editing = customer !== null
   const today = todayInIndia()
+  // "New customer" opened from "Make invoice" of a quotation: start with the party's details and go back there after saving.
+  const forQuotationParam = editing ? undefined : (params.get('forQuotation') ?? undefined)
+  const forQuotation = isGuid(forQuotationParam) ? forQuotationParam : null
 
-  const [name, setName] = useState(customer?.name ?? '')
-  const [phone, setPhone] = useState(customer?.phone ?? '')
+  const [name, setName] = useState(customer?.name ?? (forQuotation ? prefill(params, 'name', 200) : ''))
+  const [phone, setPhone] = useState(customer?.phone ?? (forQuotation ? prefill(params, 'phone', 20) : ''))
   const [email, setEmail] = useState(customer?.email ?? '')
-  const [address, setAddress] = useState(customer?.address ?? '')
+  const [address, setAddress] = useState(customer?.address ?? (forQuotation ? prefill(params, 'address', 500) : ''))
   const [notes, setNotes] = useState(customer?.notes ?? '')
   const [openingAmount, setOpeningAmount] = useState('')
   const [openingType, setOpeningType] = useState('Due')
@@ -151,8 +160,9 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
                     },
             },
           })
-      navigate(`/customers/${saved.id}`, {
-        state: { notice: customer ? t('Customer details saved.') : t('Customer {code} ({name}) added.', { code: saved.code, name: saved.name }) },
+      const notice = customer ? t('Customer details saved.') : t('Customer {code} ({name}) added.', { code: saved.code, name: saved.name })
+      navigate(forQuotation ? `/quotations/${forQuotation}/invoice?customerId=${saved.id}` : `/customers/${saved.id}`, {
+        state: { notice },
       })
     } catch (caught) {
       setServerError(caught instanceof ApiError ? caught : new ApiError(500, 'Server error', defaultMessage(500)))
@@ -160,12 +170,12 @@ function CustomerForm({ customer, onReload }: { customer: CustomerResponse | nul
     }
   }
 
-  const backTo = customer ? `/customers/${customer.id}` : '/customers'
+  const backTo = customer ? `/customers/${customer.id}` : forQuotation ? `/quotations/${forQuotation}/invoice` : '/customers'
 
   return (
     <section aria-labelledby="form-heading">
       <p>
-        <Link to={backTo}>{customer ? t('← Back to {name}', { name: customer.name }) : t('← Back to customers')}</Link>
+        <Link to={backTo} className="back-link">{customer ? t('← Back to {name}', { name: customer.name }) : t('← Back to customers')}</Link>
       </p>
       <h1 id="form-heading">{customer ? t('Edit {name}', { name: customer.name }) : t('New customer')}</h1>
       {customer && (

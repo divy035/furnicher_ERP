@@ -1,4 +1,5 @@
-export const AFTER_LOGIN_PATH = '/customers'
+/** "/" sends business users to the Dashboard and the Super Admin to the platform page (see App.tsx). */
+export const AFTER_LOGIN_PATH = '/'
 
 /**
  * Decides where to go after login. Only a path inside THIS app is accepted ("/customers?x=1").

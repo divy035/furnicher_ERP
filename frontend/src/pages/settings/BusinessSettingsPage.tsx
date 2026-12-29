@@ -3,6 +3,7 @@ import { apiRequest } from '../../api/apiClient'
 import { ApiError, defaultMessage, fieldError } from '../../api/ApiError'
 import type { BusinessProfile } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
+import { BackLink } from '../../components/BackLink'
 import { FormError, LoadError, Loading, Notice } from '../../components/Feedback'
 import { TextField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
@@ -79,6 +80,7 @@ function BusinessForm({ profile }: { profile: BusinessProfile }) {
 
   return (
     <section aria-labelledby="settings-heading">
+      <BackLink to="/dashboard">{t('← Back to the Dashboard')}</BackLink>
       <h1 id="settings-heading">{t('Business details')}</h1>
       <p className="muted">{t('These are printed at the top of every quotation.')}</p>
       {readOnly && <p className="muted small">{t('Only an Admin can change these details.')}</p>}

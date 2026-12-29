@@ -39,6 +39,8 @@ public sealed class SaleListQuery
 {
     /// <summary>Part of the invoice number, or the customer's name, code or phone.</summary>
     public string? Search { get; set; }
+    /// <summary>Where to look for <see cref="Search"/>: everywhere (default), the invoice number, or the customer's name, code or phone.</summary>
+    public DocumentSearchField SearchIn { get; set; } = DocumentSearchField.All;
     public Guid? CustomerId { get; set; }
     public SaleStatusFilter Status { get; set; } = SaleStatusFilter.All;
     /// <summary>Invoice date from (yyyy-MM-dd), inclusive.</summary>
@@ -67,6 +69,9 @@ public sealed record SaleListItem(
     decimal GrandTotal);
 
 public sealed record SaleCustomer(Guid Id, string Code, string Name, string? Phone);
+
+/// <summary>The quotation an invoice was made from.</summary>
+public sealed record SaleQuotation(Guid Id, string QuotationNumber);
 
 public sealed record SaleLineResponse(
     Guid Id,
@@ -99,7 +104,8 @@ public sealed record SaleResponse(
     string? CancellationReason,
     DateOnly? CancellationDate,
     DateTime CreatedAtUtc,
-    string? CreatedBy);
+    string? CreatedBy,
+    SaleQuotation? Quotation);
 
 /// <summary>Result of creating an invoice. AlreadyExisted is true when a retried request returned the original invoice.</summary>
 public sealed record CreateSaleResult(SaleResponse Sale, bool AlreadyExisted);

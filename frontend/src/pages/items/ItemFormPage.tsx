@@ -158,7 +158,7 @@ function ItemForm({ item, onReload }: { item: ItemResponse | null; onReload: () 
   return (
     <section aria-labelledby="item-form-heading">
       <p>
-        <Link to={backTo}>{item ? t('← Back to {name}', { name: item.name }) : t('← Back to items')}</Link>
+        <Link to={backTo} className="back-link">{item ? t('← Back to {name}', { name: item.name }) : t('← Back to items')}</Link>
       </p>
       <h1 id="item-form-heading">{item ? t('Edit {name}', { name: item.name }) : t('New item')}</h1>
       {item && (

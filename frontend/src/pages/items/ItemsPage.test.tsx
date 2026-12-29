@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { UserSummary } from '../../api/types'
 import { installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
@@ -111,10 +112,10 @@ describe('Items page', () => {
     const user = renderApp(['/items'])
     await screen.findByRole('table', { name: 'Items' })
 
-    await user.selectOptions(screen.getByLabelText('Category'), CATEGORY_ID)
-    await user.selectOptions(screen.getByLabelText('Show'), 'All')
-    await user.selectOptions(screen.getByLabelText('Stock'), 'OutOfStock')
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'price-high')
+    await chooseOption(user, screen.getByLabelText('Category'), CATEGORY_ID)
+    await chooseOption(user, screen.getByLabelText('Show'), 'All')
+    await chooseOption(user, screen.getByLabelText('Stock'), 'OutOfStock')
+    await chooseOption(user, screen.getByLabelText('Sort by'), 'price-high')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(ITEMS))
@@ -128,10 +129,12 @@ describe('Items page', () => {
 
   it('offers inactive categories in the filter, marked as inactive', async () => {
     server()
-    renderApp(['/items'])
+    const user = renderApp(['/items'])
     await screen.findByRole('table', { name: 'Items' })
 
-    expect(await screen.findByRole('option', { name: 'Old range (inactive)' })).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Category'))
+    const list = screen.getByRole('listbox', { name: 'Category' })
+    expect(await within(list).findByRole('option', { name: 'Old range (inactive)' })).toBeInTheDocument()
   })
 
   it('ignores nonsense in the address instead of sending it to the server', async () => {

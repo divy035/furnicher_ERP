@@ -115,6 +115,7 @@ public static class DependencyInjection
         services.AddScoped<IQuotationService, QuotationService>();
         services.AddScoped<IBusinessProfileService, BusinessProfileService>();
         services.AddScoped<ISearchService, SearchService>();
+        services.AddScoped<IExportService, Exports.ExportService>();
 
         return services;
     }

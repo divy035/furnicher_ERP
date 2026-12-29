@@ -26,6 +26,9 @@ public static class ErrorCodes
 
     /// <summary>409: the record was changed by someone else after it was loaded (reload and try again).</summary>
     public const string ChangedByAnotherUser = "stale_data";
+
+    /// <summary>409: the quotation already has an active invoice (it cannot be invoiced again or edited).</summary>
+    public const string AlreadyInvoiced = "already_invoiced";
 }
 
 /// <summary>404 — the requested record does not exist.</summary>

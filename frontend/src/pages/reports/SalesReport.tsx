@@ -2,6 +2,7 @@ import type { SalesReportResponse } from '../../api/types'
 import { CsvDownload } from '../../components/CsvDownload'
 import { CustomerFilterNote } from '../../components/CustomerFilterNote'
 import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
 import { SelectField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
@@ -119,6 +120,7 @@ export function SalesReport() {
         </div>
       )}
 
+      {!rangeInvalid && <ExportButtons base="/api/v1/reports/sales" query={new URLSearchParams(filters).toString()} adminOnly fileStem="sales-report" />}
       {!rangeInvalid && <CsvDownload path={`/api/v1/reports/sales.csv?${new URLSearchParams(filters)}`} label="Download CSV (every invoice in this period)" />}
     </section>
   )

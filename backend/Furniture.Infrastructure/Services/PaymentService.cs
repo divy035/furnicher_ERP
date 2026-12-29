@@ -73,12 +73,20 @@ public sealed class PaymentService(
             var phoneTerm = digits.Length >= 3 ? digits : null;
 
             // EF Core sends the term as a parameter and escapes LIKE wildcards: injection-safe.
-            payments = payments.Where(p =>
-                p.ReceiptNumber.Contains(term) ||
-                (p.ReferenceNumber != null && p.ReferenceNumber.Contains(term)) ||
-                p.Customer.Name.Contains(term) ||
-                p.Customer.Code.Contains(term) ||
-                (phoneTerm != null && p.Customer.Phone.Contains(phoneTerm)));
+            payments = query.SearchIn switch
+            {
+                DocumentSearchField.Number => payments.Where(p =>
+                    p.ReceiptNumber.Contains(term) || (p.ReferenceNumber != null && p.ReferenceNumber.Contains(term))),
+                DocumentSearchField.CustomerName => payments.Where(p => p.Customer.Name.Contains(term)),
+                DocumentSearchField.CustomerCode => payments.Where(p => p.Customer.Code.Contains(term)),
+                DocumentSearchField.Phone => payments.Where(p => phoneTerm != null && p.Customer.Phone.Contains(phoneTerm)),
+                _ => payments.Where(p =>
+                    p.ReceiptNumber.Contains(term) ||
+                    (p.ReferenceNumber != null && p.ReferenceNumber.Contains(term)) ||
+                    p.Customer.Name.Contains(term) ||
+                    p.Customer.Code.Contains(term) ||
+                    (phoneTerm != null && p.Customer.Phone.Contains(phoneTerm))),
+            };
         }
 
         var totalCount = await payments.CountAsync(cancellationToken);

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { UserSummary } from '../../api/types'
 import { installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
@@ -59,10 +60,10 @@ describe('Invoices page', () => {
     await screen.findByRole('table', { name: 'Invoices' })
 
     await user.type(screen.getByLabelText('Search invoices'), 'INV-0000')
-    await user.selectOptions(screen.getByLabelText('Show'), 'Cancelled')
+    await chooseOption(user, screen.getByLabelText('Show'), 'Cancelled')
     fireEvent.change(screen.getByLabelText('Invoice date from'), { target: { value: '2026-12-01' } })
     fireEvent.change(screen.getByLabelText('Invoice date to'), { target: { value: '2026-12-31' } })
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'total-high')
+    await chooseOption(user, screen.getByLabelText('Sort by'), 'total-high')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(SALES))
@@ -126,12 +127,13 @@ describe('Invoices page', () => {
     expect(currentPath()).toContain('page=2')
   })
 
-  it('says there are no invoices yet and points to the customers', async () => {
+  it('says there are no invoices yet and starts a new invoice (choose the customer first)', async () => {
     server({ [SALES]: () => jsonResponse(200, paged([])) })
     renderApp(['/sales'])
 
     expect(await screen.findByRole('heading', { name: 'No invoices yet' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to customers' })).toHaveAttribute('href', '/customers')
+    expect(screen.getByRole('link', { name: 'Make the first invoice' })).toHaveAttribute('href', '/sales/new')
+    expect(screen.getByRole('link', { name: '+ New invoice' })).toHaveAttribute('href', '/sales/new')
   })
 
   it('says nothing matches a filter and clears the filters but keeps the customer', async () => {

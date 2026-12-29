@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OutstandingReportResponse, OutstandingRow, ReceiptsReportResponse, SalesReportResponse, UserSummary } from '../../api/types'
 import { installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
@@ -170,10 +171,10 @@ describe('Outstanding report (who owes)', () => {
     const user = renderApp(['/reports/outstanding'])
     await screen.findByRole('table', { name: 'Customers and their balances' })
 
-    await user.selectOptions(screen.getByLabelText('Show'), 'All')
+    await chooseOption(user, screen.getByLabelText('Show'), 'All')
     await user.type(screen.getByLabelText('Search customers'), 'ramesh')
     await user.type(screen.getByLabelText('Balance of at least (₹)'), '5000')
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'name')
+    await chooseOption(user, screen.getByLabelText('Sort by'), 'name')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(OUTSTANDING))
@@ -277,7 +278,7 @@ describe('CSV download (Admin only)', () => {
     expect(query.has('page')).toBe(false)
     expect(query.has('pageSize')).toBe(false)
     expect(call.headers.get('Authorization')).toMatch(/^Bearer /) // sent with the token, not as a plain link
-    expect(call.headers.get('Accept')).toBe('text/csv')
+    expect(call.headers.get('Accept')).toBe('text/csv, application/problem+json')
   })
 
   it('shows the server message when the download is refused (too many rows), and nothing is saved', async () => {
@@ -362,7 +363,7 @@ describe('Sales report', () => {
 
     fireEvent.change(screen.getByLabelText('Invoice date from'), { target: { value: '2026-11-01' } })
     fireEvent.change(screen.getByLabelText('Invoice date to'), { target: { value: '2026-12-31' } })
-    await user.selectOptions(screen.getByLabelText('Group by'), 'Month')
+    await chooseOption(user, screen.getByLabelText('Group by'), 'Month')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(SALES))
@@ -470,8 +471,8 @@ describe('Receipts report', () => {
     await screen.findByLabelText('Receipts summary')
 
     fireEvent.change(screen.getByLabelText('Payment date from'), { target: { value: '2026-11-01' } })
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'Upi')
-    await user.selectOptions(screen.getByLabelText('Group by'), 'Month')
+    await chooseOption(user, screen.getByLabelText('Payment mode'), 'Upi')
+    await chooseOption(user, screen.getByLabelText('Group by'), 'Month')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(RECEIPTS))

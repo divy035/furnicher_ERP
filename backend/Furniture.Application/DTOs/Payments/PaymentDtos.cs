@@ -38,6 +38,11 @@ public sealed class PaymentListQuery
 {
     /// <summary>Part of the receipt number, reference number, or the customer's name, code or phone.</summary>
     public string? Search { get; set; }
+    /// <summary>
+    /// Where to look for <see cref="Search"/>: everywhere (default), the receipt number (also the payment's
+    /// reference number), or the customer's name, code or phone.
+    /// </summary>
+    public DocumentSearchField SearchIn { get; set; } = DocumentSearchField.All;
     public Guid? CustomerId { get; set; }
     public PaymentStatusFilter Status { get; set; } = PaymentStatusFilter.All;
     public PaymentMode? Mode { get; set; }

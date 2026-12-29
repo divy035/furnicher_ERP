@@ -69,7 +69,7 @@ function CustomerDetail({ customerId }: { customerId: string }) {
   return (
     <article aria-labelledby="customer-heading">
       <p>
-        <Link to="/customers">{t('← All customers')}</Link>
+        <Link to="/customers" className="back-link">{t('← All customers')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}

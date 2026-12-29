@@ -50,6 +50,7 @@ public sealed class ItemService(
         {
             ItemStockFilter.InStock => items.Where(i => i.TracksStock && i.CurrentStock > 0),
             ItemStockFilter.OutOfStock => items.Where(i => i.TracksStock && i.CurrentStock <= 0),
+            ItemStockFilter.NotTracked => items.Where(i => !i.TracksStock),
             _ => items
         };
 
@@ -58,9 +59,15 @@ public sealed class ItemService(
         {
             // EF Core sends the term as a parameter and escapes LIKE wildcards, so this is
             // injection-safe and a search for "%" does not match everything.
-            items = items.Where(i =>
-                i.Name.Contains(term) || i.Code.Contains(term) ||
-                (i.Category != null && i.Category.Name.Contains(term)));
+            items = query.SearchIn switch
+            {
+                ItemSearchField.Name => items.Where(i => i.Name.Contains(term)),
+                ItemSearchField.Code => items.Where(i => i.Code.Contains(term)),
+                ItemSearchField.Category => items.Where(i => i.Category != null && i.Category.Name.Contains(term)),
+                _ => items.Where(i =>
+                    i.Name.Contains(term) || i.Code.Contains(term) ||
+                    (i.Category != null && i.Category.Name.Contains(term))),
+            };
         }
 
         var totalCount = await items.CountAsync(cancellationToken);

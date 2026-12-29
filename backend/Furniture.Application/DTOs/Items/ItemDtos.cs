@@ -58,6 +58,8 @@ public sealed class ItemListQuery
 {
     /// <summary>Part of the item code, name or category name.</summary>
     public string? Search { get; set; }
+    /// <summary>Where to look for <see cref="Search"/>: everywhere (default), or only the name, code or category.</summary>
+    public ItemSearchField SearchIn { get; set; } = ItemSearchField.All;
     public Guid? CategoryId { get; set; }
     public ItemStatusFilter Status { get; set; } = ItemStatusFilter.Active;
     public ItemStockFilter Stock { get; set; } = ItemStockFilter.All;
@@ -69,8 +71,13 @@ public sealed class ItemListQuery
 
 public enum ItemStatusFilter { Active, Inactive, All }
 
-/// <summary>InStock / OutOfStock only look at items that are counted in stock (not services).</summary>
-public enum ItemStockFilter { All, InStock, OutOfStock }
+public enum ItemSearchField { All, Name, Code, Category }
+
+/// <summary>
+/// InStock / OutOfStock only look at items that are counted in stock (not services).
+/// NotTracked: only items that keep no stock (work / services), e.g. to bill a quotation.
+/// </summary>
+public enum ItemStockFilter { All, InStock, OutOfStock, NotTracked }
 
 public enum ItemSortBy { Name, Code, Price, Stock, CreatedAt }
 

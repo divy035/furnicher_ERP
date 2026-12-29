@@ -273,6 +273,8 @@ export interface SaleResponse {
   cancellationDate: string | null
   createdAtUtc: string
   createdBy: string | null
+  /** The quotation this invoice was made from, if any. */
+  quotation: { id: string; quotationNumber: string } | null
 }
 
 // ------------------------------------------------------------------ payments (receipts)
@@ -372,6 +374,8 @@ export interface QuotationListItem {
   toAddress: string | null
   lineCount: number
   grandTotal: number
+  /** The active invoice made from it, or null. */
+  invoiceNumber: string | null
 }
 
 export interface QuotationLineResponse {
@@ -401,6 +405,15 @@ export interface QuotationResponse {
   createdBy: string | null
   updatedAtUtc: string | null
   updatedBy: string | null
+  /** The active invoice made from it. While set, the quotation cannot be edited. */
+  invoice: { id: string; invoiceNumber: string } | null
+}
+
+/** POST /api/v1/quotations/{id}/invoice */
+export interface ConvertQuotationRequest {
+  customerId: string
+  itemId: string
+  invoiceDate: string | null
 }
 
 export interface BusinessProfile {

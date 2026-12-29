@@ -37,6 +37,7 @@ const eurekaLab: QuotationResponse = {
   createdBy: 'admin',
   updatedAtUtc: null,
   updatedBy: null,
+  invoice: null,
 }
 
 function server() {

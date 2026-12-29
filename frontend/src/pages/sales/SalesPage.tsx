@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import type { PagedResult, SaleListItem } from '../../api/types'
 import { CustomerFilterNote } from '../../components/CustomerFilterNote'
 import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
-import { SelectField, TextField } from '../../components/FormFields'
+import { SelectField } from '../../components/FormFields'
+import { ListSearch } from '../../components/ListSearch'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
@@ -47,17 +49,21 @@ export function SalesPage() {
   const sortRule = SORTS[sort]
   const rangeInvalid = isRangeInvalid(from, to)
 
+  /** The screen's filters; the Excel/PDF download uses the same ones (without paging). */
+  const filters: Record<string, string> = {
+    ...(search ? { search } : {}),
+    ...(customerId ? { customerId } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    status,
+    sortBy: sortRule.sortBy,
+    sortDirection: sortRule.sortDirection,
+  }
   const list = useApiData<PagedResult<SaleListItem>>(
     rangeInvalid
       ? null
       : `/api/v1/sales?${new URLSearchParams({
-          ...(search ? { search } : {}),
-          ...(customerId ? { customerId } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          status,
-          sortBy: sortRule.sortBy,
-          sortDirection: sortRule.sortDirection,
+          ...filters,
           page: String(page),
           pageSize: String(PAGE_SIZE),
         })}`,
@@ -66,24 +72,35 @@ export function SalesPage() {
 
   const filtered = search !== '' || status !== 'All' || from !== '' || to !== ''
   const data = list.data
+  const suggestions =
+    data && !list.loading && search !== '' && searchText.trim() === search
+      ? data.items.slice(0, 5).map((sale) => ({
+          id: sale.id,
+          title: `${sale.invoiceNumber} · ${sale.customerName}`,
+          detail: `${formatDate(sale.invoiceDate)} · ${formatMoney(sale.grandTotal)}${sale.status === 'Cancelled' ? ` · ${t('Cancelled')}` : ''}`,
+          to: `/sales/${sale.id}`,
+        }))
+      : undefined
 
   return (
     <section aria-labelledby="sales-heading">
       <div className="page-head">
         <h1 id="sales-heading">{t('Invoices')}</h1>
+        <Link to="/sales/new" className="button button-primary button-inline">
+          {t('+ New invoice')}
+        </Link>
       </div>
 
       {customerId && <CustomerFilterNote customerId={customerId} what="invoices" onShowAll={() => change({ customerId: '' })} />}
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="sale-search"
           label="Search invoices"
+          placeholder="Invoice number, or the customer's name, phone or code"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Invoice number, or the customer's name, phone or code"
+          suggestions={suggestions}
         />
         <SelectField id="sale-status" label="Show" value={status} onChange={(value) => change({ status: value })} options={STATUS_OPTIONS} />
         <DateRangeFields idPrefix="sale" what="Invoice date" from={from} to={to} onFrom={(value) => change({ from: value })} onTo={(value) => change({ to: value })} />
@@ -113,9 +130,9 @@ export function SalesPage() {
           ) : (
             <>
               <h2>{t('No invoices yet')}</h2>
-              <p>{t('To make an invoice, open a customer and press “+ Add sale”.')}</p>
-              <Link to="/customers" className="button button-primary button-inline">
-                {t('Go to customers')}
+              <p>{t('Make the first invoice: choose the customer, then add the items.')}</p>
+              <Link to="/sales/new" className="button button-primary button-inline">
+                {t('Make the first invoice')}
               </Link>
             </>
           )}
@@ -161,6 +178,7 @@ export function SalesPage() {
             onPage={(next) => change({ page: String(next) }, true)}
             summary={showing(t, data)}
           />
+          <ExportButtons base="/api/v1/sales/export" query={new URLSearchParams(filters).toString()} adminOnly fileStem="invoices" />
         </div>
       )}
     </section>

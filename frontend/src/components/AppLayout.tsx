@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, useIsSuperAdmin } from '../auth/useAuth'
 import { TenantLogo, TenantLogoProvider } from '../branding/TenantLogoProvider'
 import { APP_MARK_URL } from '../branding/tenantLogoContext'
@@ -11,7 +11,7 @@ import { SettingsMenu } from './SettingsMenu'
  * The frame around every logged-in page: top bar with the OM INTERIOR mark and app name, the user's
  * business (its own logo next to its name, when it has one), the search box (whole business), the logged-in user and the ⚙ settings menu
  * (business details, language, log out); ERP-style navigation in the left sidebar, and main content on the right.
- * There is no dashboard: the first page after login is Customers / Khata. Staff and Admin see the same
+ * The first page after login is the Dashboard. Staff and Admin see the same
  * navigation; what differs is the buttons inside the pages (the server enforces the real rules).
  * The platform Super Admin has no business: businesses are managed through the API (Swagger), so
  * they only see the "Platform" page that explains this.
@@ -61,14 +61,7 @@ export function AppLayout() {
               {isSuperAdmin ? (
                 <NavLink to="/platform">{t('Platform')}</NavLink>
               ) : (
-                <>
-                  <NavLink to="/customers">{t('Customers / Khata')}</NavLink>
-                  <NavLink to="/items">{t('Items')}</NavLink>
-                  <NavLink to="/sales">{t('Invoices')}</NavLink>
-                  <NavLink to="/payments">{t('Receipts')}</NavLink>
-                  <NavLink to="/quotations">{t('Quotations')}</NavLink>
-                  <NavLink to="/reports">{t('Reports')}</NavLink>
-                </>
+                <BusinessNav />
               )}
             </nav>
           </aside>
@@ -79,5 +72,56 @@ export function AppLayout() {
         </div>
       </div>
     </TenantLogoProvider>
+  )
+}
+
+/**
+ * The business menu, in the order the work is done (like a real ERP):
+ * Dashboard → SALES (1 Quotation → 2 Invoice → 3 Receipt) → MASTERS (customers, items, categories) → REPORTS.
+ * The step numbers are decoration only (hidden from screen readers), so a link is still called "Invoices".
+ */
+function BusinessNav() {
+  const t = useT()
+  const { pathname } = useLocation()
+  const inCategories = pathname.startsWith('/items/categories')
+  const itemsActive = (pathname === '/items' || pathname.startsWith('/items/')) && !inCategories
+
+  return (
+    <>
+      <NavLink to="/dashboard">{t('Dashboard')}</NavLink>
+
+      <p className="nav-group" aria-hidden="true">
+        {t('Sales')}
+      </p>
+      <NavLink to="/quotations">
+        <span className="nav-step" aria-hidden="true">1</span>
+        {t('Quotations')}
+      </NavLink>
+      <NavLink to="/sales">
+        <span className="nav-step" aria-hidden="true">2</span>
+        {t('Invoices')}
+      </NavLink>
+      <NavLink to="/payments">
+        <span className="nav-step" aria-hidden="true">3</span>
+        {t('Receipts')}
+      </NavLink>
+
+      <p className="nav-group" aria-hidden="true">
+        {t('Masters')}
+      </p>
+      <NavLink to="/customers">{t('Customers / Khata')}</NavLink>
+      {/* "Items" must not light up on the categories page, which lives under /items too. */}
+      <Link to="/items" className={itemsActive ? 'active' : ''} aria-current={itemsActive ? 'page' : undefined}>
+        {t('Items')}
+      </Link>
+      <NavLink to="/items/categories">{t('Item categories')}</NavLink>
+
+      <p className="nav-group" aria-hidden="true">
+        {t('Reports')}
+      </p>
+      <NavLink to="/reports/outstanding">{t('Who owes money')}</NavLink>
+      <NavLink to="/reports/sales">{t('Sales by period')}</NavLink>
+      <NavLink to="/reports/receipts">{t('Money received')}</NavLink>
+    </>
   )
 }

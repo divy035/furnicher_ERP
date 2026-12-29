@@ -238,7 +238,7 @@ describe('apiDownload (CSV files)', () => {
     const file = await apiDownload('/api/v1/reports/sales.csv?from=2026-12-01')
 
     expect(api.calls[0]?.headers.get('Authorization')).toBe('Bearer abc')
-    expect(api.calls[0]?.headers.get('Accept')).toBe('text/csv')
+    expect(api.calls[0]?.headers.get('Accept')).toBe('text/csv, application/problem+json')
     expect(api.calls[0]?.path).toBe('/api/v1/reports/sales.csv?from=2026-12-01')
     expect(file.fileName).toBe('sales-2026-12-09.csv')
     expect(await file.blob.text()).toContain('INV-000001,100.00')

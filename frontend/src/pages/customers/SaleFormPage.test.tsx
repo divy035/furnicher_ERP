@@ -42,6 +42,10 @@ function nth<T>(list: readonly T[], index: number): T {
   return found
 }
 
+/** The item pickers of the invoice lines (the header's "Search everything" box is a combobox too). */
+const itemBoxes = () => screen.getAllByPlaceholderText('Type an item code or name')
+const itemBox = () => screen.getByPlaceholderText('Type an item code or name')
+
 async function openForm() {
   const user = renderApp([`/customers/${CUSTOMER_ID}/sale`])
   await findHeading('New invoice for Ramesh Kumar')
@@ -50,7 +54,7 @@ async function openForm() {
 
 /** Chooses an item in the first picker that has no item yet. */
 async function pickItem(user: User, name: RegExp | string) {
-  await user.click(nth(screen.getAllByRole('combobox'), 0))
+  await user.click(nth(itemBoxes(), 0))
   await user.click(await screen.findByRole('option', { name }))
 }
 
@@ -122,7 +126,7 @@ describe('New invoice: choosing an item', () => {
     const api = server()
     const user = await openForm()
 
-    await user.click(screen.getByRole('combobox'))
+    await user.click(itemBox())
 
     const options = await screen.findAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual([
@@ -141,7 +145,7 @@ describe('New invoice: choosing an item', () => {
     const api = server()
     const user = await openForm()
 
-    await user.type(screen.getByRole('combobox'), 'chair')
+    await user.type(itemBox(), 'chair')
 
     await waitFor(() => expect(queryOf(api.lastCall(ITEMS)).get('search')).toBe('chair'))
     await waitFor(() => expect(screen.queryByRole('option', { name: /Teak Sofa/ })).not.toBeInTheDocument())
@@ -166,9 +170,9 @@ describe('New invoice: choosing an item', () => {
   it('works with the keyboard: arrows move, Enter chooses, and Enter does not send the invoice', async () => {
     const api = server()
     const user = await openForm()
-    await user.type(screen.getByRole('combobox'), 'chair')
+    await user.type(itemBox(), 'chair')
     await waitFor(() => expect(screen.queryByRole('option', { name: /Teak Sofa/ })).not.toBeInTheDocument())
-    const box = screen.getByRole('combobox')
+    const box = itemBox()
     expect(box).toHaveAttribute('aria-expanded', 'true')
     expect(nth(screen.getAllByRole('option'), 0)).toHaveAttribute('aria-selected', 'true')
 
@@ -190,11 +194,11 @@ describe('New invoice: choosing an item', () => {
   it('consumes the Enter key when it chooses an item, so the browser cannot also submit the form', async () => {
     server()
     const user = await openForm()
-    await user.click(screen.getByRole('combobox'))
+    await user.click(itemBox())
     await screen.findAllByRole('option')
 
     // fireEvent returns false when the handler called preventDefault() (the browser's own "submit the form" step is cancelled).
-    const notCancelled = fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+    const notCancelled = fireEvent.keyDown(itemBox(), { key: 'Enter' })
 
     expect(notCancelled).toBe(false)
   })
@@ -202,10 +206,10 @@ describe('New invoice: choosing an item', () => {
   it('does not cancel Enter when no item is highlighted (nothing to choose)', async () => {
     server({ [ITEMS]: () => jsonResponse(200, paged([])) })
     const user = await openForm()
-    await user.type(screen.getByRole('combobox'), 'zzz')
+    await user.type(itemBox(), 'zzz')
     await screen.findByText('No active item matches.')
 
-    const notCancelled = fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+    const notCancelled = fireEvent.keyDown(itemBox(), { key: 'Enter' })
 
     expect(notCancelled).toBe(true)
   })
@@ -213,12 +217,12 @@ describe('New invoice: choosing an item', () => {
   it('closes the list with Escape', async () => {
     server()
     const user = await openForm()
-    await user.click(screen.getByRole('combobox'))
+    await user.click(itemBox())
     await screen.findAllByRole('option')
 
     await user.keyboard('{Escape}')
 
-    expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false')
+    expect(itemBox()).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('option')).not.toBeInTheDocument()
   })
 
@@ -229,7 +233,7 @@ describe('New invoice: choosing an item', () => {
 
     await user.click(screen.getByRole('button', { name: 'Change item' }))
 
-    const box = screen.getByRole('combobox')
+    const box = itemBox()
     expect(box).toHaveFocus()
     expect(box).toHaveValue('')
     expect(price()).toHaveValue('') // the old price goes with the old item
@@ -239,7 +243,7 @@ describe('New invoice: choosing an item', () => {
     server({ [ITEMS]: () => jsonResponse(200, paged([])) })
     const user = await openForm()
 
-    await user.type(screen.getByRole('combobox'), 'zzz')
+    await user.type(itemBox(), 'zzz')
 
     expect(await screen.findByText('No active item matches.')).toBeInTheDocument()
   })
@@ -248,7 +252,7 @@ describe('New invoice: choosing an item', () => {
     server({ [ITEMS]: () => problem(500, 'Server error') })
     const user = await openForm()
 
-    await user.click(screen.getByRole('combobox'))
+    await user.click(itemBox())
 
     expect(await screen.findByText(/something went wrong on the server/i)).toBeInTheDocument()
   })
@@ -352,7 +356,7 @@ describe('New invoice: checking before sending', () => {
 
     expect(screen.getByText('Choose an item.')).toBeInTheDocument()
     expect(screen.getByText('Enter the price, like 2500 or 2500.50.')).toBeInTheDocument()
-    expect(screen.getByRole('combobox')).toHaveAttribute('aria-invalid', 'true')
+    expect(itemBox()).toHaveAttribute('aria-invalid', 'true')
     expect(price()).toHaveAttribute('aria-invalid', 'true')
     expect(api.count(SALES)).toBe(0)
   })

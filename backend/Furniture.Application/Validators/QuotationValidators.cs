@@ -101,6 +101,7 @@ public sealed class QuotationListQueryValidator : AbstractValidator<QuotationLis
     public QuotationListQueryValidator()
     {
         RuleFor(x => x.Search).MaximumLength(CustomerRules.SearchMaxLength);
+        RuleFor(x => x.SearchIn).IsInEnum();
         RuleFor(x => x.SortBy).IsInEnum();
         RuleFor(x => x.SortDirection).IsInEnum();
         RuleFor(x => x.To)
@@ -152,6 +153,16 @@ public static class BusinessProfileRules
     /// <summary>GSTIN shape: 2-digit state code, PAN (5 letters, 4 digits, 1 letter), entity no., 'Z', check char.</summary>
     public static bool IsValidGstNumber(string? gst) =>
         gst is not null && System.Text.RegularExpressions.Regex.IsMatch(gst, "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$");
+}
+
+public sealed class ConvertQuotationRequestValidator : AbstractValidator<ConvertQuotationRequest>
+{
+    public ConvertQuotationRequestValidator(TimeProvider clock)
+    {
+        RuleFor(x => x.CustomerId).NotEmpty().WithMessage("Choose a customer.");
+        RuleFor(x => x.ItemId).NotEmpty().WithMessage("Choose the work item to bill.");
+        RuleFor(x => x.InvoiceDate).ValidOptionalDate(clock);
+    }
 }
 
 internal static class OptionalLineRules

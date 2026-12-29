@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { CustomerListItem, PagedResult } from '../../api/types'
 import { installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
@@ -99,13 +100,12 @@ describe('Customers / Khata list', () => {
     expect(await within(await screen.findByRole('table')).findByText('Inactive')).toBeInTheDocument()
   })
 
-  it('has no dashboard, only the customer list and a New customer button', async () => {
+  it('shows the customer list with a New customer button', async () => {
     server()
     renderApp(['/customers'])
 
     await findHeading('Customers / Khata')
 
-    expect(screen.queryByText(/dashboard/i)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '+ New customer' })).toHaveAttribute('href', '/customers/new')
   })
 
@@ -173,11 +173,11 @@ describe('Customers / Khata list', () => {
       const user = renderApp(['/customers?page=2'])
       await screen.findByText('Page 2 of 3')
 
-      await user.selectOptions(screen.getByLabelText('Show'), 'All')
+      await chooseOption(user, screen.getByLabelText('Show'), 'All')
       await waitFor(() => expect(queryOf(api.lastCall('GET /api/v1/customers')).get('status')).toBe('All'))
       expect(queryOf(api.lastCall('GET /api/v1/customers')).get('page')).toBe('1')
 
-      await user.selectOptions(screen.getByLabelText('Sort by'), 'Balance: highest first')
+      await chooseOption(user, screen.getByLabelText('Sort by'), 'Balance: highest first')
       await waitFor(() => expect(queryOf(api.lastCall('GET /api/v1/customers')).get('sortBy')).toBe('Balance'))
       expect(queryOf(api.lastCall('GET /api/v1/customers')).get('sortDirection')).toBe('Desc')
       expect(currentPath()).toBe('/customers?status=All&sort=balance')
@@ -193,7 +193,7 @@ describe('Customers / Khata list', () => {
       const user = renderApp(['/customers?sort=balance'])
       await screen.findByRole('link', { name: 'Ramesh Kumar' })
 
-      await user.selectOptions(screen.getByLabelText('Sort by'), label)
+      await chooseOption(user, screen.getByLabelText('Sort by'), label)
 
       await waitFor(() => expect(queryOf(api.lastCall('GET /api/v1/customers')).get('sortBy')).toBe(sortBy))
       expect(queryOf(api.lastCall('GET /api/v1/customers')).get('sortDirection')).toBe(direction)
@@ -205,8 +205,8 @@ describe('Customers / Khata list', () => {
       await screen.findByText('Page 2 of 3')
 
       expect(screen.getByLabelText('Search customers')).toHaveValue('ram')
-      expect(screen.getByLabelText('Show')).toHaveValue('Inactive')
-      expect(screen.getByLabelText('Sort by')).toHaveValue('newest')
+      expect(screen.getByLabelText('Show')).toHaveAttribute('data-value', 'Inactive')
+      expect(screen.getByLabelText('Sort by')).toHaveAttribute('data-value', 'newest')
       expect(Object.fromEntries(queryOf(api.lastCall('GET /api/v1/customers')))).toEqual({
         search: 'ram',
         status: 'Inactive',
@@ -226,7 +226,7 @@ describe('Customers / Khata list', () => {
 
       expect(query.get('sortBy')).toBe('Name')
       expect(query.get('sortDirection')).toBe('Asc')
-      expect(screen.getByLabelText('Sort by')).toHaveValue('name')
+      expect(screen.getByLabelText('Sort by')).toHaveAttribute('data-value', 'name')
     })
 
     it('falls back to safe defaults for rubbish in the address', async () => {

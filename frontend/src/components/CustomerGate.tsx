@@ -35,7 +35,7 @@ export function CustomerGate({ customerId, children }: { customerId: string; chi
           )}
         </p>
         <p>
-          <Link to={`/customers/${data.id}`}>{t('← Back to {name}', { name: data.name })}</Link>
+          <Link to={`/customers/${data.id}`} className="back-link">{t('← Back to {name}', { name: data.name })}</Link>
         </p>
       </section>
     )
@@ -49,7 +49,7 @@ export function CustomerContext({ customer, action }: { customer: CustomerRespon
   return (
     <>
       <p>
-        <Link to={`/customers/${customer.id}`}>{t('← Back to {name}', { name: customer.name })}</Link>
+        <Link to={`/customers/${customer.id}`} className="back-link">{t('← Back to {name}', { name: customer.name })}</Link>
       </p>
       <h1>{t('{action} for {name}', { action: t(action), name: customer.name })}</h1>
       <p className="muted">

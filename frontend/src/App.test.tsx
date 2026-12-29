@@ -16,7 +16,30 @@ const customersPage = (count: number): FakeHandler => () =>
   )
 
 const outstandingReport: FakeHandler = () =>
-  jsonResponse(200, { summary: { customerCount: 7, totalDue: 9000, totalAdvance: 500, netBalance: 8500 } })
+  jsonResponse(200, { summary: { customerCount: 7, totalDue: 9000, totalAdvance: 500, netBalance: 8500 }, customers: paged([]) })
+
+/** What the Dashboard (the first page after login) asks for. */
+const dashboardHandlers: Record<string, FakeHandler> = {
+  'GET /api/v1/reports/sales': () =>
+    jsonResponse(200, {
+      from: '2026-12-01',
+      to: '2026-12-29',
+      groupBy: 'Day',
+      summary: { invoiceCount: 2, subTotal: 12000, discountTotal: 0, grandTotal: 12000, cancelledInvoiceCount: 0, cancelledTotal: 0 },
+      rows: [],
+    }),
+  'GET /api/v1/reports/receipts': () =>
+    jsonResponse(200, {
+      from: '2026-12-29',
+      to: '2026-12-29',
+      groupBy: 'Day',
+      summary: { paymentCount: 1, totalReceived: 5000, reversedPaymentCount: 0, reversedTotal: 0, byMode: [] },
+      rows: [],
+    }),
+  'GET /api/v1/items': () => jsonResponse(200, paged([])),
+  'GET /api/v1/sales': () => jsonResponse(200, paged([])),
+  'GET /api/v1/quotations': () => jsonResponse(200, paged([])),
+}
 
 /** A server where a valid session cookie exists. */
 function serverWithSession(extra: Record<string, FakeHandler> = {}) {
@@ -24,6 +47,7 @@ function serverWithSession(extra: Record<string, FakeHandler> = {}) {
     ...sessionHandlers(),
     'GET /api/v1/customers': customersPage(7),
     'GET /api/v1/reports/outstanding': outstandingReport,
+    ...dashboardHandlers,
     ...extra,
   })
 }
@@ -35,6 +59,7 @@ function serverWithoutSession(extra: Record<string, FakeHandler> = {}) {
     'POST /api/v1/auth/login': () => jsonResponse(200, sampleSession('t2')),
     'GET /api/v1/customers': customersPage(3),
     'GET /api/v1/reports/outstanding': outstandingReport,
+    ...dashboardHandlers,
     'POST /api/v1/auth/logout': () => jsonResponse(204),
     ...extra,
   })
@@ -115,15 +140,15 @@ describe('when nobody is logged in', () => {
       expect(api.count('POST /api/v1/auth/login')).toBe(0)
     })
 
-    it('logs in, shows the customers page, and trims the user name and business code', async () => {
+    it('logs in, shows the Dashboard, and trims the user name and business code', async () => {
       const api = serverWithoutSession()
       const user = renderApp(['/login'])
 
       await fillLogin(user, '  owner  ', 'Correct-Horse-1', ' OM-Interior ')
       await user.click(logInButton())
 
-      expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
-      expect(currentPath()).toBe('/customers')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+      expect(currentPath()).toBe('/dashboard')
       expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toEqual({
         tenantCode: 'om-interior',
         userName: 'owner',
@@ -139,7 +164,7 @@ describe('when nobody is logged in', () => {
       await fillLogin(user, 'owner', 'Correct-Horse-1', '')
       await user.click(logInButton())
 
-      await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
+      await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
       expect(api.calls.find((call) => call.path === '/api/v1/auth/login')?.body).toMatchObject({ tenantCode: 'om-interior' })
       expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
     })
@@ -211,8 +236,8 @@ describe('when nobody is logged in', () => {
         await fillLogin(user, 'owner', 'Correct-Horse-1')
         await user.click(logInButton())
 
-        await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
-        expect(currentPath()).toBe('/customers')
+        await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+        expect(currentPath()).toBe('/dashboard')
       },
     )
 
@@ -235,7 +260,7 @@ describe('when nobody is logged in', () => {
 
       await user.type(screen.getByLabelText('Password'), 'Correct-Horse-1')
       await user.click(logInButton())
-      expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
     })
 
     it('disables the form while waiting, so a double click sends only one request', async () => {
@@ -260,7 +285,7 @@ describe('when nobody is logged in', () => {
       expect(api.count('POST /api/v1/auth/login')).toBe(1)
 
       release()
-      expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
       expect(api.count('POST /api/v1/auth/login')).toBe(1)
     })
 
@@ -301,14 +326,35 @@ describe('when nobody is logged in', () => {
 })
 
 describe('when a session exists', () => {
-  it('opens Customers / Khata straight away, with no dashboard', async () => {
-    serverWithSession()
+  it('opens the Dashboard straight away, with real figures from the server and the 1 → 2 → 3 work steps', async () => {
+    const api = serverWithSession()
 
     renderApp(['/'])
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
-    expect(currentPath()).toBe('/customers')
-    expect(screen.queryByText(/dashboard/i)).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(currentPath()).toBe('/dashboard')
+
+    const steps = within(screen.getByRole('navigation', { name: 'Start new work' }))
+    expect(steps.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/quotations/new', '/sales/new', '/payments/new'])
+
+    const figures = within(screen.getByRole('group', { name: 'Figures' }))
+    expect(await figures.findByText('₹5,000.00')).toBeInTheDocument() // received today, from /reports/receipts
+    expect(figures.getByText('₹9,000.00')).toBeInTheDocument() // due from customers, from /reports/outstanding
+    expect(figures.getAllByText('₹12,000.00')).toHaveLength(2) // sales today and this month, from /reports/sales
+
+    // Today's figures ask the server for today only; every call carries the access token.
+    const today = new URLSearchParams(api.calls.find((c) => c.path.startsWith('/api/v1/reports/receipts'))!.path.split('?')[1])
+    expect(today.get('from')).toBe(today.get('to'))
+    expect(api.calls.every((c) => c.path.startsWith('/api/v1/auth') || c.headers.get('Authorization') === 'Bearer t1')).toBe(true)
+  })
+
+  it('shows "try again" in one Dashboard panel when only that request fails, and the rest still works', async () => {
+    serverWithSession({ 'GET /api/v1/sales': () => problem(500, 'Server error') })
+
+    renderApp(['/dashboard'])
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong on the server/i)
+    expect(await within(screen.getByRole('group', { name: 'Figures' })).findByText('₹5,000.00')).toBeInTheDocument()
   })
 
   it('shows who is logged in and their role', async () => {
@@ -380,21 +426,40 @@ describe('when a session exists', () => {
   it.each([
     ['an Admin', undefined],
     ['a Staff user', staffUser],
-  ])('shows %s the whole menu: customers, items, invoices, receipts, quotations and reports (settings are in the ⚙ menu)', async (_who, user) => {
+  ])('shows %s the whole menu in work order: Dashboard, 1 Quotation → 2 Invoice → 3 Receipt, masters, reports', async (_who, user) => {
     serverWithSession(user ? sessionHandlers(user) : {})
 
     renderApp(['/customers'])
     await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })
 
-    const menu = within(screen.getByRole('navigation', { name: 'Main' }))
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const menu = within(nav)
     expect(menu.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Dashboard', '/dashboard'],
+      ['1Quotations', '/quotations'],
+      ['2Invoices', '/sales'],
+      ['3Receipts', '/payments'],
       ['Customers / Khata', '/customers'],
       ['Items', '/items'],
-      ['Invoices', '/sales'],
-      ['Receipts', '/payments'],
-      ['Quotations', '/quotations'],
-      ['Reports', '/reports'],
+      ['Item categories', '/items/categories'],
+      ['Who owes money', '/reports/outstanding'],
+      ['Sales by period', '/reports/sales'],
+      ['Money received', '/reports/receipts'],
     ])
+    // The step numbers are decoration: the links are still called just "Quotations", "Invoices", "Receipts".
+    expect(menu.getByRole('link', { name: 'Invoices' })).toHaveAttribute('href', '/sales')
+    expect(nav).toHaveTextContent(/Sales.*Masters.*Reports/)
+  })
+
+  it('marks Items as the current page on an item, but Item categories (not Items) on the categories page', async () => {
+    serverWithSession({ 'GET /api/v1/item-categories': () => jsonResponse(200, []) })
+
+    renderApp(['/items/categories'])
+    await screen.findByRole('heading', { level: 1, name: 'Item categories' })
+
+    const menu = within(screen.getByRole('navigation', { name: 'Main' }))
+    expect(menu.getByRole('link', { name: 'Item categories' })).toHaveAttribute('aria-current', 'page')
+    expect(menu.getByRole('link', { name: 'Items' })).not.toHaveAttribute('aria-current')
   })
 
   it('opens the other sections from the menu and marks the current one', async () => {
@@ -438,13 +503,12 @@ describe('when a session exists', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/something went wrong on the server/i)
   })
 
-  it('is still reachable at /customers/new (no dashboard route exists)', async () => {
+  it('opens a page directly from its address (/customers/new)', async () => {
     serverWithSession()
 
     renderApp(['/customers/new'])
 
     expect(await screen.findByRole('heading', { level: 1, name: 'New customer' })).toBeInTheDocument()
-    expect(screen.queryByText(/dashboard/i)).not.toBeInTheDocument()
   })
 
   it('shows "Page not found" for a customer address that is not a valid id', async () => {
@@ -460,8 +524,8 @@ describe('when a session exists', () => {
 
     renderApp(['/login'])
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeInTheDocument()
-    expect(currentPath()).toBe('/customers')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
+    expect(currentPath()).toBe('/dashboard')
   })
 
   it('shows "Page not found" inside the app frame for an unknown URL', async () => {
@@ -470,7 +534,7 @@ describe('when a session exists', () => {
     renderApp(['/nothing-here'])
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to Customers / Khata' })).toHaveAttribute('href', '/customers')
+    expect(screen.getByRole('link', { name: 'Go to the Dashboard' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('banner')).toBeInTheDocument()
   })
 

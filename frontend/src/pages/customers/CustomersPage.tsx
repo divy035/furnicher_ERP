@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import type { CustomerListItem, OutstandingReportResponse, PagedResult } from '../../api/types'
 import { BalanceAmount } from '../../components/BalanceAmount'
 import { LoadError, Loading } from '../../components/Feedback'
-import { SelectField, TextField } from '../../components/FormFields'
+import { SelectField } from '../../components/FormFields'
+import { ListSearch } from '../../components/ListSearch'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, useListParams } from '../../hooks/useListParams'
@@ -57,14 +58,20 @@ export function CustomersPage() {
     })}`,
     { keepPreviousData: true },
   )
-  // The totals come from the outstanding report, which uses the same ledger rules as the khata.
+  // The totals come from the outstanding report, which uses the same ledger rules as the khata. That report
+  // searches every field, so with a narrower "Search by" the strip shows the totals of all customers instead.
+  const totalsSearch = search
   const totals = useApiData<OutstandingReportResponse>(
-    `/api/v1/reports/outstanding?${new URLSearchParams({ type: 'All', ...(search ? { search } : {}), pageSize: '1' })}`,
+    `/api/v1/reports/outstanding?${new URLSearchParams({ type: 'All', ...(totalsSearch ? { search: totalsSearch } : {}), pageSize: '1' })}`,
     { keepPreviousData: true },
   )
 
   const filtered = search !== '' || status !== 'Active'
   const data = list.data
+  const suggestions =
+    data && !list.loading && search !== '' && searchText.trim() === search
+      ? data.items.slice(0, 5).map((c) => ({ id: c.id, title: c.name, detail: `${c.code} · ${c.phone}`, to: `/customers/${c.id}` }))
+      : undefined
 
   return (
     <section aria-labelledby="customers-heading">
@@ -78,7 +85,7 @@ export function CustomersPage() {
       {totals.data && (
         <p className="summary-strip" aria-label={t('Balance summary')}>
           <span>
-            {search ? t('Total due from matching customers:') : t('Total due from customers:')}{' '}
+            {totalsSearch ? t('Total due from matching customers:') : t('Total due from customers:')}{' '}
             <strong className="balance-due">{formatMoney(totals.data.summary.totalDue)}</strong>
           </span>
           <span>
@@ -87,15 +94,14 @@ export function CustomersPage() {
         </p>
       )}
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="customer-search"
           label="Search customers"
+          placeholder="Name, phone number or customer code"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Name, phone number or customer code"
+          suggestions={suggestions}
         />
         <SelectField
           id="customer-status"

@@ -40,7 +40,31 @@ function EditQuotation({ quotationId }: { quotationId: string }) {
   if (!data) {
     return <Loading what="quotation" />
   }
+  if (data.invoice) {
+    return <InvoicedQuotation quotation={data} invoice={data.invoice} />
+  }
   return <QuotationForm existing={data} />
+}
+
+/** An invoiced quotation is kept as billed (the server refuses changes too). */
+function InvoicedQuotation({ quotation, invoice }: { quotation: QuotationResponse; invoice: { id: string; invoiceNumber: string } }) {
+  const t = useT()
+  return (
+    <section aria-labelledby="quotation-locked-heading">
+      <p>
+        <Link to={`/quotations/${quotation.id}`} className="back-link">
+          {t('← Back to quotation {number}', { number: quotation.quotationNumber })}
+        </Link>
+      </p>
+      <h1 id="quotation-locked-heading">{t('Edit quotation {number}', { number: quotation.quotationNumber })}</h1>
+      <div className="notice notice-warning" role="status">
+        <p>
+          {t('Invoiced as')} <Link to={`/sales/${invoice.id}`}>{invoice.invoiceNumber}</Link>.{' '}
+          {t('An invoiced quotation cannot be changed. To change it, cancel that invoice first.')}
+        </p>
+      </div>
+    </section>
+  )
 }
 
 interface LineState {
@@ -214,7 +238,7 @@ function QuotationForm({ existing }: { existing: QuotationResponse | null }) {
   return (
     <section aria-labelledby="quotation-form-heading">
       <p>
-        <Link to={existing ? `/quotations/${existing.id}` : '/quotations'}>← {existing ? t('Back to the quotation') : t('All quotations')}</Link>
+        <Link to={existing ? `/quotations/${existing.id}` : '/quotations'} className="back-link">{'← '}{existing ? t('Back to the quotation') : t('All quotations')}</Link>
       </p>
       <h1 id="quotation-form-heading">{title}</h1>
 

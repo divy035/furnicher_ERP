@@ -767,6 +767,9 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<Guid?>("QuotationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -803,6 +806,11 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.HasIndex("InvoiceDate");
 
+                    b.HasIndex("QuotationId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Sales_QuotationId_Active")
+                        .HasFilter("[QuotationId] IS NOT NULL AND [Status] = 'Active'");
+
                     b.HasIndex("UpdatedByUserId");
 
                     b.HasIndex("TenantId", "InvoiceNumber")
@@ -838,8 +846,8 @@ namespace Furniture.Infrastructure.Data.Migrations
 
                     b.Property<string>("ItemName")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<int>("LineNumber")
                         .HasColumnType("int");
@@ -1545,6 +1553,11 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Furniture.Domain.Entities.Quotation", "Quotation")
+                        .WithMany()
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Furniture.Domain.Entities.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -1557,6 +1570,8 @@ namespace Furniture.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Quotation");
                 });
 
             modelBuilder.Entity("Furniture.Domain.Entities.SaleLine", b =>

@@ -164,10 +164,16 @@ export interface DownloadedFile {
  * Downloads a file (the CSV reports). A plain link cannot be used for this, because the browser would not
  * send the access token with it; so the file is fetched here and then saved by the screen (see saveFile).
  */
-export async function apiDownload(path: string, options: Omit<RequestOptions, 'accept'> = {}): Promise<DownloadedFile> {
-  const response = await sendAuthorized(path, { ...options, accept: 'text/csv' })
+export async function apiDownload(
+  path: string,
+  options: Omit<RequestOptions, 'body'> & { fallbackName?: string } = {},
+): Promise<DownloadedFile> {
+  const { fallbackName, ...request } = options
+  // Errors still come back as JSON problem details, so that kind of answer is accepted too.
+  const accept = `${request.accept ?? 'text/csv'}, application/problem+json`
+  const response = await sendAuthorized(path, { ...request, accept })
   const blob = await response.blob()
-  return { blob, fileName: fileNameFrom(response.headers.get('content-disposition')) }
+  return { blob, fileName: fileNameFrom(response.headers.get('content-disposition'), fallbackName) }
 }
 
 /**
@@ -180,8 +186,7 @@ export async function apiImage(path: string, options: Omit<RequestOptions, 'acce
 }
 
 /** The file name the server suggests in Content-Disposition, made safe to use as a file name. */
-export function fileNameFrom(header: string | null): string {
-  const fallback = 'report.csv'
+export function fileNameFrom(header: string | null, fallback = 'report.csv'): string {
   if (!header) {
     return fallback
   }

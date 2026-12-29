@@ -117,8 +117,6 @@ export function GlobalSearch() {
   }
 
   const optionId = (index: number) => `${listId}-option-${index}`
-  let index = -1
-
   return (
     <div className="global-search no-print" ref={boxRef}>
       <span className="global-search-icon" aria-hidden="true">
@@ -177,8 +175,7 @@ export function GlobalSearch() {
                     </p>
                     <ul role="group" aria-labelledby={`${listId}-${group.key}`}>
                       {group.options.map((option) => {
-                        index += 1
-                        const mine = index
+                        const mine = options.indexOf(option) // its place in the whole list, for the arrow keys
                         return (
                           <li
                             key={option.id}

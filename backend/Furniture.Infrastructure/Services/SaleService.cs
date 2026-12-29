@@ -1,5 +1,7 @@
+using System.Globalization;
 using Furniture.Application.Common;
 using Furniture.Application.DTOs.Common;
+using Furniture.Application.DTOs.Quotations;
 using Furniture.Application.DTOs.Sales;
 using Furniture.Application.Interfaces;
 using Furniture.Domain.Entities;
@@ -7,6 +9,7 @@ using Furniture.Domain.Enums;
 using Furniture.Domain.Ledger;
 using Furniture.Domain.Sales;
 using Furniture.Infrastructure.Data;
+using Furniture.Infrastructure.Data.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Furniture.Infrastructure.Services;
@@ -72,11 +75,18 @@ public sealed class SaleService(
             var phoneTerm = digits.Length >= 3 ? digits : null;
 
             // EF Core sends the term as a parameter and escapes LIKE wildcards: injection-safe.
-            sales = sales.Where(s =>
-                s.InvoiceNumber.Contains(term) ||
-                s.Customer.Name.Contains(term) ||
-                s.Customer.Code.Contains(term) ||
-                (phoneTerm != null && s.Customer.Phone.Contains(phoneTerm)));
+            sales = query.SearchIn switch
+            {
+                DocumentSearchField.Number => sales.Where(s => s.InvoiceNumber.Contains(term)),
+                DocumentSearchField.CustomerName => sales.Where(s => s.Customer.Name.Contains(term)),
+                DocumentSearchField.CustomerCode => sales.Where(s => s.Customer.Code.Contains(term)),
+                DocumentSearchField.Phone => sales.Where(s => phoneTerm != null && s.Customer.Phone.Contains(phoneTerm)),
+                _ => sales.Where(s =>
+                    s.InvoiceNumber.Contains(term) ||
+                    s.Customer.Name.Contains(term) ||
+                    s.Customer.Code.Contains(term) ||
+                    (phoneTerm != null && s.Customer.Phone.Contains(phoneTerm))),
+            };
         }
 
         var totalCount = await sales.CountAsync(cancellationToken);
@@ -139,14 +149,7 @@ public sealed class SaleService(
 
     private async Task<SaleResponse> CreateCoreAsync(CreateSaleRequest request, CancellationToken cancellationToken)
     {
-        var customer = await db.Customers.AsNoTracking()
-            .SingleOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken)
-            ?? throw new RequestValidationException("customerId", "Customer not found.");
-        if (!customer.IsActive)
-        {
-            throw new BusinessRuleException(
-                $"{customer.Name} ({customer.Code}) is inactive. Activate the customer before creating an invoice.");
-        }
+        var customer = await LoadActiveCustomerAsync(request.CustomerId, cancellationToken);
 
         var invoiceDate = request.InvoiceDate ?? BusinessDate.Today(clock);
 
@@ -185,13 +188,117 @@ public sealed class SaleService(
                     [$"Discount cannot be more than the line amount ({Rupees.Format(gross)})."];
                 continue;
             }
-            prepared.Add(new PreparedLine(i + 1, item, line.Quantity, unitPrice, gross, line.DiscountAmount));
+            prepared.Add(new PreparedLine(i + 1, item, item.Name, line.Quantity, unitPrice, gross, line.DiscountAmount));
         }
         if (errors.Count > 0)
         {
             throw new RequestValidationException(errors);
         }
 
+        var id = await SaveInvoiceAsync(customer, invoiceDate, prepared, request.Notes, request.ClientRequestId,
+            quotation: null, cancellationToken);
+        return await BuildResponseAsync(id, cancellationToken);
+    }
+
+    // ---------------------------------------------------------------- from a quotation
+
+    public async Task<SaleResponse> CreateFromQuotationAsync(Guid quotationId, ConvertQuotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var quotation = await db.Quotations.AsNoTracking()
+            .Include(q => q.Lines)
+            .SingleOrDefaultAsync(q => q.Id == quotationId, cancellationToken)
+            ?? throw new NotFoundException("Quotation not found.");
+        await EnsureNotInvoicedAsync(quotation, cancellationToken);
+
+        var customer = await LoadActiveCustomerAsync(request.CustomerId, cancellationToken);
+
+        var item = await db.Items.AsNoTracking().SingleOrDefaultAsync(i => i.Id == request.ItemId, cancellationToken)
+            ?? throw new RequestValidationException("itemId", "Item not found.");
+        if (!item.IsActive)
+        {
+            throw new RequestValidationException("itemId", $"{item.Name} ({item.Code}) is inactive and cannot be billed.");
+        }
+        if (item.TracksStock)
+        {
+            throw new RequestValidationException("itemId",
+                $"{item.Name} ({item.Code}) keeps stock. Choose a work or service item that does not keep stock.");
+        }
+
+        // Same lines, same total: each line is billed as 1 × its quotation amount, with its size in the text.
+        var prepared = quotation.Lines.OrderBy(l => l.LineNumber)
+            .Select((l, i) => new PreparedLine(i + 1, item, QuotationLineText(l), 1m, l.Amount, SaleMath.Gross(1m, l.Amount), 0m))
+            .ToList();
+        var notes = $"From quotation {quotation.QuotationNumber} dated {quotation.QuotationDate:dd-MM-yyyy}.";
+
+        try
+        {
+            var id = await SaveInvoiceAsync(customer, request.InvoiceDate ?? BusinessDate.Today(clock), prepared, notes,
+                clientRequestId: null, quotation, cancellationToken);
+            return await BuildResponseAsync(id, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation(SaleConfiguration.QuotationActiveInvoiceIndex))
+        {
+            // Two people converted the same quotation at the same moment; the other one won.
+            db.ChangeTracker.Clear();
+            await EnsureNotInvoicedAsync(quotation, cancellationToken);
+            throw new ConflictException($"Quotation {quotation.QuotationNumber} was just invoiced by someone else.")
+            {
+                Code = ErrorCodes.AlreadyInvoiced
+            };
+        }
+    }
+
+    /// <summary>"Kitchen shutter — 14.5×39 in, 8 nangs, 31.42 sq.ft @ ₹300.00", cut to fit the column.</summary>
+    public static string QuotationLineText(QuotationLine line)
+    {
+        static string Inches(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        var size = line.DepthInch is { } depth
+            ? $"{Inches(line.LengthInch)}×{Inches(line.WidthInch)}×{Inches(depth)}"
+            : $"{Inches(line.LengthInch)}×{Inches(line.WidthInch)}";
+        var details = $" — {size} in, {line.Nangs} {(line.Nangs == 1 ? "nang" : "nangs")}, " +
+                      $"{line.SqFt.ToString("0.00", CultureInfo.InvariantCulture)} sq.ft @ {Rupees.Format(line.Rate)}";
+        var room = SaleLineConfiguration.SaleLineNameMaxLength - details.Length;
+        var description = line.Description.Length <= room ? line.Description : line.Description[..(room - 1)] + "…";
+        return description + details;
+    }
+
+    /// <summary>409 <c>already_invoiced</c> if the quotation has an active invoice.</summary>
+    private async Task EnsureNotInvoicedAsync(Quotation quotation, CancellationToken cancellationToken)
+    {
+        var invoiceNumber = await db.Sales.AsNoTracking()
+            .Where(s => s.QuotationId == quotation.Id && s.Status == SaleStatus.Active)
+            .Select(s => s.InvoiceNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (invoiceNumber is not null)
+        {
+            throw new ConflictException($"Quotation {quotation.QuotationNumber} is already invoiced as {invoiceNumber}.")
+            {
+                Code = ErrorCodes.AlreadyInvoiced
+            };
+        }
+    }
+
+    private async Task<Customer> LoadActiveCustomerAsync(Guid customerId, CancellationToken cancellationToken)
+    {
+        var customer = await db.Customers.AsNoTracking()
+            .SingleOrDefaultAsync(c => c.Id == customerId, cancellationToken)
+            ?? throw new RequestValidationException("customerId", "Customer not found.");
+        if (!customer.IsActive)
+        {
+            throw new BusinessRuleException(
+                $"{customer.Name} ({customer.Code}) is inactive. Activate the customer before creating an invoice.");
+        }
+        return customer;
+    }
+
+    /// <summary>
+    /// Saves the invoice, its lines, the khata debit, the stock reductions and the audit record in ONE
+    /// transaction, and returns the new invoice id. Used by both a normal invoice and one made from a quotation.
+    /// </summary>
+    private async Task<Guid> SaveInvoiceAsync(Customer customer, DateOnly invoiceDate, List<PreparedLine> prepared,
+        string? notes, Guid? clientRequestId, Quotation? quotation, CancellationToken cancellationToken)
+    {
         var totals = SaleMath.Totals(prepared.Select(p => (p.Gross, p.Discount)));
         if (totals.GrandTotal <= 0)
         {
@@ -218,8 +325,9 @@ public sealed class SaleService(
             DiscountTotal = totals.DiscountTotal,
             TaxTotal = totals.TaxTotal,
             GrandTotal = totals.GrandTotal,
-            Notes = TextInput.CleanMultiline(request.Notes),
-            ClientRequestId = request.ClientRequestId
+            Notes = TextInput.CleanMultiline(notes),
+            ClientRequestId = clientRequestId,
+            QuotationId = quotation?.Id
         };
         var lines = new List<(SaleLine Line, PreparedLine Prepared)>();
         foreach (var p in prepared)
@@ -228,7 +336,7 @@ public sealed class SaleService(
             {
                 LineNumber = p.LineNumber,
                 ItemId = p.Item.Id,
-                ItemName = p.Item.Name,   // copied, so renaming the item later does not change this invoice
+                ItemName = p.Name,   // copied, so renaming the item later does not change this invoice
                 Unit = p.Item.Unit,
                 Quantity = p.Quantity,
                 UnitPrice = p.UnitPrice,
@@ -263,12 +371,38 @@ public sealed class SaleService(
                 $"Sale {invoiceNumber}", sale.Id, line.Id, cancellationToken);
         }
 
-        audit.Add("Sale.Created", AuditEntity, sale.Id.ToString(), DescribeCreated(sale, customer, prepared));
+        audit.Add("Sale.Created", AuditEntity, sale.Id.ToString(), DescribeCreated(sale, customer, prepared, quotation));
+        if (quotation is not null)
+        {
+            audit.Add("Quotation.Invoiced", "Quotation", quotation.Id.ToString(),
+                $"Quotation {quotation.QuotationNumber} ({Rupees.Format(quotation.GrandTotal)}) invoiced as {invoiceNumber} " +
+                $"for {customer.Code} '{customer.Name}'.");
+        }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (quotation is not null)
+        {
+            // Someone may have edited the quotation while this invoice was being made. Read it again inside
+            // this transaction (an edit in progress makes this wait); if it changed, save nothing.
+            var now = await db.Quotations.AsNoTracking()
+                .Where(q => q.Id == quotation.Id)
+                .Select(q => new { q.GrandTotal, q.UpdatedAtUtc, Lines = q.Lines.Count })
+                .SingleAsync(cancellationToken);
+            if (now.GrandTotal != quotation.GrandTotal || now.UpdatedAtUtc != quotation.UpdatedAtUtc ||
+                now.Lines != quotation.Lines.Count)
+            {
+                throw new ConflictException(
+                    $"Quotation {quotation.QuotationNumber} was changed while the invoice was being made. Nothing was saved; open it again.")
+                {
+                    Code = ErrorCodes.ChangedByAnotherUser
+                };
+            }
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
-        return await BuildResponseAsync(sale.Id, cancellationToken);
+        return sale.Id;
     }
 
     // ---------------------------------------------------------------- cancel
@@ -349,8 +483,9 @@ public sealed class SaleService(
 
     // ---------------------------------------------------------------- helpers
 
+    /// <summary>A checked invoice line. Name is what the invoice shows: the item name, or the quotation work text.</summary>
     private sealed record PreparedLine(
-        int LineNumber, Item Item, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Discount);
+        int LineNumber, Item Item, string Name, decimal Quantity, decimal UnitPrice, decimal Gross, decimal Discount);
 
     /// <summary>
     /// The invoice already created for this clientRequestId, if the retried request is the same
@@ -384,10 +519,15 @@ public sealed class SaleService(
         return await BuildResponseAsync(existing.Id, cancellationToken);
     }
 
-    private static string DescribeCreated(Sale sale, Customer customer, IReadOnlyList<PreparedLine> lines)
+    private static string DescribeCreated(Sale sale, Customer customer, IReadOnlyList<PreparedLine> lines, Quotation? quotation)
     {
         var text = $"Invoice {sale.InvoiceNumber} for {customer.Code} '{customer.Name}': {lines.Count} line(s), " +
                    $"total {Rupees.Format(sale.GrandTotal)}, dated {sale.InvoiceDate:yyyy-MM-dd}.";
+        if (quotation is not null)
+        {
+            // Prices come from the quotation, not the item list, so there is no "price changed" note.
+            return text + $" Made from quotation {quotation.QuotationNumber}, billed as {lines[0].Item.Code}.";
+        }
         if (sale.DiscountTotal > 0)
         {
             text += $" Discount {Rupees.Format(sale.DiscountTotal)}.";
@@ -406,6 +546,7 @@ public sealed class SaleService(
         var sale = await db.Sales.AsNoTracking()
             .Include(s => s.Customer)
             .Include(s => s.Lines)
+            .Include(s => s.Quotation)
             .SingleOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException("Invoice not found.");
 
@@ -441,6 +582,7 @@ public sealed class SaleService(
             new SaleCustomer(sale.Customer.Id, sale.Customer.Code, sale.Customer.Name, sale.Customer.Phone),
             sale.Status, lines, sale.SubTotal, sale.DiscountTotal, sale.TaxTotal, sale.GrandTotal, sale.Notes,
             sale.CancelledAtUtc, NameOf(sale.CancelledByUserId), sale.CancellationReason, cancellationDate,
-            sale.CreatedAtUtc, NameOf(sale.CreatedByUserId));
+            sale.CreatedAtUtc, NameOf(sale.CreatedByUserId),
+            sale.Quotation is { } q ? new SaleQuotation(q.Id, q.QuotationNumber) : null);
     }
 }

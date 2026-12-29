@@ -1274,6 +1274,70 @@ translated (server messages stay English).
 - **Assumptions to confirm:** Gujarati/Hindi wording (written by Claude; a native speaker should read through the
   main screens); printed quotations/invoices also follow the chosen language.
 
+### Extra feature — English quotation print, header search, Excel/PDF downloads (added 2026-12-28)
+
+Requested: "quotation print hamesha English mein rakho", Excel and PDF files for invoices and quotations, and a
+search box in the header that finds anything in the ERP. Choices made by the user: add new packages (ClosedXML +
+QuestPDF); downloads on one invoice/quotation, the invoice and quotation lists, the reports and receipts.
+
+- **Quotation print** is always English, whatever the screen language (the buttons around it still translate).
+- **Search:** `GET /api/v1/search?q=` (Staff/Admin; 2–100 chars; at most 5 hits per kind; no cost price; own
+  business only) and the header search box (`GlobalSearch.tsx`, keyboard `/`, ↑/↓, Enter, Escape). Not shown to
+  the Super Admin.
+- **Excel/PDF:** `…/export.xlsx|pdf` for one invoice, receipt or quotation (Staff/Admin), for the three lists and
+  `reports/outstanding|sales|receipts.xlsx|pdf` (Admin only, same filters as the screen, max 20,000 rows,
+  audited, rate-limited). Always English with the letterhead and logo. Excel text is never a formula.
+  Buttons: `ExportButtons.tsx`.
+- **Checks run:** backend 630/630 (new: 10 search, 20 export, and the hardening test now fills `{format}` with
+  `xlsx`), frontend 546/546 (new: search 8, downloads 7, English quotation print 1) + typecheck + lint + build.
+  The invoice, quotation and invoice-list PDFs were opened and looked at. The e2e suite was **not** run.
+- **Owner must confirm:** QuestPDF Community licence is free only below USD 1M revenue per year
+  (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)); the server needs the Arial and Nirmala UI fonts for PDFs.
+
+### Extra feature — ERP-style screens, in work order (added 2026-12-29)
+
+Requested: screens "jese actual erp me hota hey", in work order, with back buttons, and a dropdown plus search on
+every list. Choices made by the user: Sales flow groups in the menu, a Dashboard, all three search-bar parts, and
+Quotation → Invoice conversion.
+
+- **Step 1 (done):**
+  - Menu in work order: Dashboard · Sales (1 Quotations → 2 Invoices → 3 Receipts) · Masters · Reports.
+  - Dashboard (`/dashboard`, the home page after login): today's and this month's figures, dues, out-of-stock
+    items, and the latest invoices, quotations and dues.
+  - "Choose the customer" step for a new invoice or receipt (`/sales/new`, `/payments/new`).
+  - "←" back links on every inner page.
+- **Step 2 (done):**
+  - `searchIn` on the 5 list APIs and their exports (see [docs/API.md](docs/API.md)).
+  - `ListSearch.tsx`: one search box with suggestions while typing, and the filters in one bar. A "Search by"
+    dropdown was built and then removed at the owner's request; the API's `searchIn` stays but is unused by the UI.
+  - Every dropdown is `Dropdown.tsx`, with a search box inside the list.
+  - Fixed a real race in `useListParams`: a filter changed in the same moment as the paused search used to wipe
+    the search.
+- **Checks run:**
+  - Backend 643/643 (new: ScreenCallsTests 2, SearchInTests).
+  - Frontend 567/567 (two full runs), plus typecheck, lint and build.
+  - Live health 200.
+  - The e2e suite was **not** run.
+- **Step 3 (done):** Quotation → Invoice. The owner chose "same lines, same total".
+  - `POST /api/v1/quotations/{id}/invoice` `{ customerId, itemId, invoiceDate? }`. Each line becomes 1 × its amount,
+    with the size in the line text, billed as a work item that keeps no stock.
+  - One transaction: invoice + khata debit + audit (`Sale.Created`, `Quotation.Invoiced`).
+  - One active invoice per quotation, by the filtered unique index. An invoiced quotation cannot be edited (409
+    `already_invoiced`) until its invoice is cancelled. An edit made meanwhile → 409 `stale_data`.
+  - `GET /items?stock=NotTracked` lists the work items.
+  - Migration `AddQuotationInvoiceLink`: `Sales.QuotationId` (nullable) + FK + index, and `SaleLines.ItemName`
+    200 → 300. It only adds; applied to `FurnitureBusiness_Dev` on 2026-12-29 with the owner's OK.
+  - UI:
+    - "Make invoice →" on the quotation page opens `/quotations/:id/invoice`: choose the customer (the party's
+      phone is searched first, or "+ Add as new customer" pre-filled), choose the work item (or create "Furniture
+      work" in one click), set the date, see a preview of the lines, then save.
+    - The invoice shows "From quotation QT-…", and the list tags "Invoiced INV-…".
+  - Checks:
+    - Backend 650/650 (new: QuotationInvoiceTests 8).
+    - Frontend 581/581 (new: 10) + typecheck + lint + build.
+    - Not checked live in the browser against the real backend: the owner's F5 server must be restarted to load
+      the new code.
+
 ---
 
 ## 11. Instructions for Claude

@@ -27,6 +27,13 @@ public class Sale : TenantEntity, ICreatedAudit, IUpdatedAudit
     public string? Notes { get; set; }
 
     /// <summary>
+    /// The quotation this invoice was made from, if any. A quotation can have only ONE active invoice
+    /// (a filtered unique index enforces it); after that invoice is cancelled it may be invoiced again.
+    /// </summary>
+    public Guid? QuotationId { get; set; }
+    public Quotation? Quotation { get; set; }
+
+    /// <summary>
     /// Idempotency key sent by the client. If the same request is retried,
     /// the database rejects the duplicate instead of creating a second invoice.
     /// </summary>

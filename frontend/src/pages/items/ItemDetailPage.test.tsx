@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { StockChangeResponse, UserSummary } from '../../api/types'
 import { todayInIndia } from '../../lib/dates'
@@ -203,7 +204,7 @@ describe('Adjust stock (Admin)', () => {
     const { api, user } = await openItem({ [ADJUST]: () => jsonResponse(200, change({ movementType: 'Adjustment', quantityChange: 1, currentStock: 9 })) })
 
     await user.click(screen.getByRole('button', { name: 'Adjust stock' }))
-    await user.selectOptions(screen.getByLabelText('What happened'), 'Increase')
+    await chooseOption(user, screen.getByLabelText('What happened'), 'Increase')
     typeInto(/Quantity/, '1')
     typeInto('Reason', 'Found one more in the shop')
     await user.click(screen.getByRole('button', { name: 'Save adjustment' }))
@@ -333,7 +334,7 @@ describe('Stock history', () => {
     await findHeading('Teak Sofa')
     await screen.findByRole('table', { name: /Stock movements/ })
 
-    await user.selectOptions(screen.getByLabelText('Show'), 'Sale')
+    await chooseOption(user, screen.getByLabelText('Show'), 'Sale')
 
     await waitFor(() => expect(queryOf(api.lastCall(MOVEMENTS)).getAll('types')).toEqual(['Sale']))
   })

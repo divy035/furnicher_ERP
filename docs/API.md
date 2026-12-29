@@ -103,6 +103,13 @@ Staff or Admin, except where it says **Admin**. Enum values are sent and receive
 There is no DELETE. Customers are deactivated, never deleted.
 
 - `search` matches part of the name, the code or the phone. Spaces in a phone number are ignored, and so is case.
+- **`searchIn` (all five lists: customers, items, sales, payments, quotations).** It narrows `search` to one field. It is optional, defaults to `All` (every field above), and is ignored when `search` is empty. An unknown value returns 400.
+  - Customers: `All`, `Name`, `Code`, `Phone`.
+  - Items: `All`, `Name`, `Code`, `Category`.
+  - Sales and payments: `All`, `Number`, `CustomerName`, `CustomerCode`, `Phone`. For payments, `Number` also matches the cheque/UPI reference.
+  - Quotations: `All`, `Number`, `Party`, `Address`.
+  - A phone search with no digits matches nothing.
+  - The list Excel/PDF exports take the same `searchIn`, and the Excel file notes it, e.g. `Search: "ram" (in Customer name)`.
 - `OpeningBalanceRequest = { amount, type: "Due" | "Advance", asOfDate: "yyyy-MM-dd", note? }`.
   - `amount` is greater than 0, has at most 2 decimals, and is at most ₹99,99,99,999.99.
   - `asOfDate` can't be in the future (Indian time).
@@ -149,7 +156,7 @@ Ledger entries are never edited or deleted, and there is no PUT or DELETE for th
 
 | Method | Route | Access | Body / query | Success | Errors |
 |---|---|---|---|---|---|
-| GET | `/` | Staff or Admin | Query: `search` (code, name, category), `categoryId`, `status` (Active default, Inactive, All), `stock` (All, InStock, OutOfStock), `sortBy` (Name, Code, Price, Stock), `sortDirection`, `page`, `pageSize` (1–100, default 20) | 200 `PagedResult<ItemListItem>` | 400 |
+| GET | `/` | Staff or Admin | Query: `search` (code, name, category), `categoryId`, `status` (Active default, Inactive, All), `stock` (All, InStock, OutOfStock, NotTracked = only items that keep no stock), `sortBy` (Name, Code, Price, Stock), `sortDirection`, `page`, `pageSize` (1–100, default 20) | 200 `PagedResult<ItemListItem>` | 400 |
 | GET | `/{id}` | Staff or Admin | | 200 `ItemResponse` | 404 |
 | POST | `/` | Staff or Admin | `{ code, name, categoryId?, description?, unit, sellingPrice, costPrice?, tracksStock, openingStock }` | 201 `ItemResponse` | 400, 403 (Staff set a cost price), 409 (code already used) |
 | PUT | `/{id}` | Staff or Admin | `{ name, categoryId?, description?, unit, sellingPrice, costPrice?, rowVersion }` | 200 `ItemResponse` | 400, 403, 404, 409 |
@@ -250,6 +257,60 @@ Read-only. Every figure is calculated from the same data as the khata, so a repo
 - **Dates:** default range is the 1st of the current month until today (India time). `from` must not be after `to`, and the range is at most 3,660 days (about 10 years). Days with no activity are not listed. With `groupBy=Month`, `period` is the 1st of the month and `label` looks like `2026-04`.
 - **CSV files** open directly in Excel (UTF-8 with a byte-order mark, so ₹ and Hindi names show correctly). Money has 2 decimal places. A text cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, so a customer named `=cmd|...` cannot run a formula when the file is opened in Excel.
   - CSV downloads are **Admin only**, rate-limited like other sensitive endpoints (30 per minute per IP), capped at 20,000 rows, and each download is written to the audit log (`Report.Exported`: who downloaded it, which report, the filters used and the row count; the file itself is not stored).
+
+### Quotation → invoice
+
+| Method | Route | Access | Body | Success | Errors |
+|---|---|---|---|---|---|
+| POST | `/api/v1/quotations/{id}/invoice` | Staff or Admin | `{ customerId, itemId, invoiceDate? }` | 201 `SaleResponse` (Location `/api/v1/sales/{id}`) | 400, 404, 409 |
+
+- **What it does:**
+  - **Same lines, same total.** Each quotation line becomes one invoice line: quantity 1, price = the line's amount. The line text is the description with its size, e.g. `Glass Division — 14.5×39 in, 8 nangs, 31.42 sq.ft @ ₹300.00`.
+  - Every line uses `itemId`. This must be an **active item that keeps no stock**, such as "Furniture work"; list them with `GET /items?stock=NotTracked`. So stock never changes.
+  - In one transaction it saves the invoice (`notes`: `From quotation QT-… dated dd-MM-yyyy.`, `quotation: { id, quotationNumber }`), the customer's khata debit, and the audit records `Sale.Created` and `Quotation.Invoiced`.
+- **Rules:**
+  - A quotation has at most **one active invoice**, enforced by the unique filtered index `IX_Sales_QuotationId_Active`. Even two clicks at the same moment make one invoice.
+  - While it has one, `POST …/invoice` and `PUT /quotations/{id}` answer **409** with `code: "already_invoiced"`.
+  - Once that invoice is cancelled, the quotation can be edited and invoiced again.
+  - If the quotation is edited while the invoice is being made, nothing is saved: **409** with `code: "stale_data"`.
+- **Errors:**
+  - **400:** missing `customerId`/`itemId`; an unknown or inactive customer; an item that is unknown, inactive or keeps stock; a date in the future.
+  - **404:** the quotation is not found.
+- **Read side:**
+  - `QuotationResponse.invoice` is `{ id, invoiceNumber }` or null.
+  - `QuotationListItem.invoiceNumber` is the invoice number or null.
+  - `SaleResponse.quotation` is `{ id, quotationNumber }` or null.
+
+### Excel and PDF downloads
+
+The ending of the route picks the format: `.xlsx` (Excel) or `.pdf`. Any other ending (for example `.csv` on a document, `.docx`, `.exe`) does not match a route and returns 404. Files are **always in English** and carry the business letterhead (name, owner, mobile, address and logo from Business details). The answer is a file attachment with `Cache-Control: no-store`. All routes are rate-limited like the CSV downloads (30 per minute per IP).
+
+| Method | Route | Access | Query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/v1/sales/{id}/export.{xlsx\|pdf}` | Staff or Admin | – | 200 file (one invoice) | 404 |
+| GET | `/api/v1/payments/{id}/export.{xlsx\|pdf}` | Staff or Admin | – | 200 file (one receipt) | 404 |
+| GET | `/api/v1/quotations/{id}/export.{xlsx\|pdf}` | Staff or Admin | – | 200 file (one quotation) | 404 |
+| GET | `/api/v1/sales/export.{xlsx\|pdf}` | **Admin** | same filters as `GET /sales`, no paging | 200 file (every matching invoice) | 400 (bad filter, more than 20,000 rows), 403 |
+| GET | `/api/v1/payments/export.{xlsx\|pdf}` | **Admin** | same filters as `GET /payments`, no paging | 200 file | 400, 403 |
+| GET | `/api/v1/quotations/export.{xlsx\|pdf}` | **Admin** | same filters as `GET /quotations`, no paging | 200 file | 400, 403 |
+| GET | `/api/v1/reports/outstanding.{xlsx\|pdf}` | **Admin** | same as `/reports/outstanding.csv` | 200 file | 400, 403 |
+| GET | `/api/v1/reports/sales.{xlsx\|pdf}` | **Admin** | same as `/reports/sales` | 200 file (the report as shown, per day or month) | 400, 403 |
+| GET | `/api/v1/reports/receipts.{xlsx\|pdf}` | **Admin** | same as `/reports/receipts` | 200 file | 400, 403 |
+
+- **One document** (invoice, receipt, quotation): the same information as the printed page. A cancelled invoice or reversed receipt carries a clear CANCELLED / REVERSED banner with the reason. A receipt ends with the customer's balance today. A quotation uses whole rupees, like the printed quotation.
+- **Excel:** numbers and dates are real Excel numbers and dates (they can be added up). Every text value is stored as a text cell, never as a formula, so a name such as `=HYPERLINK(...)` shows as text.
+- **Whole lists and reports** are written to the audit log (`Report.Exported`, with the format, the filters and the row count; the file itself is not stored).
+- Another business's id gives 404, as everywhere else.
+
+### Search (`/api/v1/search`)
+
+| Method | Route | Access | Query | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/v1/search` | Staff or Admin | `q` (2–100 characters) | 200 `SearchResponse` | 400 (too short, too long, invalid characters) |
+
+- `SearchResponse = { q, customers, items, invoices, receipts, quotations }`. Each list has at most 5 hits. An exact code or number comes first, then names that start with the text, then the rest.
+- Matching is the same as the list screens (customer name, code or phone; item code or name; invoice, receipt and quotation numbers and customer names). `%` and `_` are searched as plain characters.
+- Item hits never contain the cost price. Only the user's own business is searched.
 
 ### Item categories (`/api/v1/item-categories`)
 

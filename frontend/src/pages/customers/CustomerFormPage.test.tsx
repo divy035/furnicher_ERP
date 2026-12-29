@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { CustomerResponse } from '../../api/types'
 import { todayInIndia } from '../../lib/dates'
@@ -140,7 +141,7 @@ describe('New customer', () => {
       await user.type(screen.getByLabelText('Phone'), '98765 43210')
 
       await user.type(screen.getByLabelText('Amount (₹)'), '5000.50')
-      await user.selectOptions(screen.getByLabelText('This amount is'), 'Advance')
+      await chooseOption(user, screen.getByLabelText('This amount is'), 'Advance')
       fireEvent.change(screen.getByLabelText('As of date'), { target: { value: '2026-04-01' } })
       await user.type(screen.getByLabelText('Note (optional)'), ' Old khata book ')
       await user.click(submit())
@@ -180,7 +181,7 @@ describe('New customer', () => {
       await user.type(screen.getByLabelText('Name'), 'Ramesh Kumar')
       await user.type(screen.getByLabelText('Phone'), '98765 43210')
 
-      await user.selectOptions(screen.getByLabelText('This amount is'), 'Advance')
+      await chooseOption(user, screen.getByLabelText('This amount is'), 'Advance')
       await user.type(screen.getByLabelText('Note (optional)'), 'Forgot to add an amount')
       await user.click(submit())
 

@@ -66,6 +66,7 @@ public sealed class PaymentListQueryValidator : AbstractValidator<PaymentListQue
     public PaymentListQueryValidator()
     {
         RuleFor(x => x.Search).MaximumLength(CustomerRules.SearchMaxLength);
+        RuleFor(x => x.SearchIn).IsInEnum();
         RuleFor(x => x.Status).IsInEnum();
         RuleFor(x => x.Mode).IsInEnum().When(x => x.Mode is not null);
         RuleFor(x => x.SortBy).IsInEnum();

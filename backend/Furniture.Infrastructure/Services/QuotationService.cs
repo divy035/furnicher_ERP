@@ -43,9 +43,15 @@ public sealed class QuotationService(
         if (term is not null)
         {
             // Parameterised LIKE (EF Core escapes wildcards): injection-safe.
-            quotations = quotations.Where(q =>
-                q.QuotationNumber.Contains(term) || q.ToName.Contains(term) ||
-                (q.ToAddress != null && q.ToAddress.Contains(term)));
+            quotations = query.SearchIn switch
+            {
+                QuotationSearchField.Number => quotations.Where(q => q.QuotationNumber.Contains(term)),
+                QuotationSearchField.Party => quotations.Where(q => q.ToName.Contains(term)),
+                QuotationSearchField.Address => quotations.Where(q => q.ToAddress != null && q.ToAddress.Contains(term)),
+                _ => quotations.Where(q =>
+                    q.QuotationNumber.Contains(term) || q.ToName.Contains(term) ||
+                    (q.ToAddress != null && q.ToAddress.Contains(term))),
+            };
         }
 
         var totalCount = await quotations.CountAsync(cancellationToken);
@@ -71,7 +77,9 @@ public sealed class QuotationService(
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(q => new QuotationListItem(q.Id, q.QuotationNumber, q.QuotationDate, q.ToName, q.ToAddress,
-                q.Lines.Count, q.GrandTotal))
+                q.Lines.Count, q.GrandTotal,
+                db.Sales.Where(s => s.QuotationId == q.Id && s.Status == SaleStatus.Active)
+                    .Select(s => s.InvoiceNumber).FirstOrDefault()))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<QuotationListItem>(page, query.Page, query.PageSize, totalCount);
@@ -111,6 +119,21 @@ public sealed class QuotationService(
             .Include(q => q.Lines)
             .SingleOrDefaultAsync(q => q.Id == id, cancellationToken)
             ?? throw new NotFoundException("Quotation not found.");
+
+        // An invoiced quotation is a record of what was billed: it stays as it was.
+        var invoiceNumber = await db.Sales.AsNoTracking()
+            .Where(s => s.QuotationId == id && s.Status == SaleStatus.Active)
+            .Select(s => s.InvoiceNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (invoiceNumber is not null)
+        {
+            throw new ConflictException(
+                $"Quotation {quotation.QuotationNumber} is already invoiced as {invoiceNumber}, so it cannot be changed. " +
+                "Cancel that invoice first if the quotation must change.")
+            {
+                Code = ErrorCodes.AlreadyInvoiced
+            };
+        }
 
         var before = Describe(quotation);
 
@@ -215,7 +238,13 @@ public sealed class QuotationService(
         var lines = q.Lines.OrderBy(l => l.LineNumber).Select(l => new QuotationLineResponse(
             l.LineNumber, l.Description, l.LengthInch, l.WidthInch, l.DepthInch, l.Nangs, l.SqFt, l.Rate, l.Amount)).ToList();
 
+        var invoice = await db.Sales.AsNoTracking()
+            .Where(s => s.QuotationId == id && s.Status == SaleStatus.Active)
+            .Select(s => new QuotationInvoice(s.Id, s.InvoiceNumber))
+            .FirstOrDefaultAsync(cancellationToken);
+
         return new QuotationResponse(q.Id, q.QuotationNumber, q.QuotationDate, q.ToName, q.ToAddress, q.ToPhone,
-            lines, q.GrandTotal, q.Terms, q.CreatedAtUtc, NameOf(q.CreatedByUserId), q.UpdatedAtUtc, NameOf(q.UpdatedByUserId));
+            lines, q.GrandTotal, q.Terms, q.CreatedAtUtc, NameOf(q.CreatedByUserId), q.UpdatedAtUtc, NameOf(q.UpdatedByUserId),
+            invoice);
     }
 }

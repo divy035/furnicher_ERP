@@ -11,3 +11,9 @@ public enum SortDirection
     Asc,
     Desc
 }
+
+/// <summary>
+/// "Search by" for invoices and receipts: everywhere (default), the document number (for a receipt also its
+/// reference number), or the customer's name, code or phone.
+/// </summary>
+public enum DocumentSearchField { All, Number, CustomerName, CustomerCode, Phone }

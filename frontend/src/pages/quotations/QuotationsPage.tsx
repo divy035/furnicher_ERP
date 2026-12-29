@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
 import type { PagedResult, QuotationListItem } from '../../api/types'
 import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
-import { SelectField, TextField } from '../../components/FormFields'
+import { SelectField } from '../../components/FormFields'
+import { ListSearch } from '../../components/ListSearch'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { showing, useCellLabel, useT } from '../../i18n/i18nContext'
@@ -34,15 +36,19 @@ export function QuotationsPage() {
   const sortRule = SORTS[sort]
   const rangeInvalid = isRangeInvalid(from, to)
 
+  /** The screen's filters; the Excel/PDF download uses the same ones (without paging). */
+  const filters: Record<string, string> = {
+    ...(search ? { search } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    sortBy: sortRule.sortBy,
+    sortDirection: sortRule.sortDirection,
+  }
   const list = useApiData<PagedResult<QuotationListItem>>(
     rangeInvalid
       ? null
       : `/api/v1/quotations?${new URLSearchParams({
-          ...(search ? { search } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          sortBy: sortRule.sortBy,
-          sortDirection: sortRule.sortDirection,
+          ...filters,
           page: String(page),
           pageSize: String(PAGE_SIZE),
         })}`,
@@ -51,6 +57,15 @@ export function QuotationsPage() {
 
   const filtered = search !== '' || from !== '' || to !== ''
   const data = list.data
+  const suggestions =
+    data && !list.loading && search !== '' && searchText.trim() === search
+      ? data.items.slice(0, 5).map((quotation) => ({
+          id: quotation.id,
+          title: `${quotation.quotationNumber} · ${quotation.toName}`,
+          detail: `${formatDate(quotation.quotationDate)} · ${formatMoney(quotation.grandTotal)}`,
+          to: `/quotations/${quotation.id}`,
+        }))
+      : undefined
 
   return (
     <section aria-labelledby="quotations-heading">
@@ -61,15 +76,14 @@ export function QuotationsPage() {
         </Link>
       </div>
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="quotation-search"
           label="Search quotations"
+          placeholder="Quotation number, party name or address"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Quotation number or party name"
+          suggestions={suggestions}
         />
         <DateRangeFields idPrefix="quotation" what="Quotation date" from={from} to={to} onFrom={(value) => change({ from: value })} onTo={(value) => change({ to: value })} />
         <SelectField
@@ -126,6 +140,7 @@ export function QuotationsPage() {
                   <tr key={q.id}>
                     <td {...cell('Quotation')}>
                       <Link to={`/quotations/${q.id}`}>{q.quotationNumber}</Link>
+                      {q.invoiceNumber && <span className="tag tag-success"> {t('Invoiced {number}', { number: q.invoiceNumber })}</span>}
                     </td>
                     <td {...cell('Date')}>{formatDate(q.quotationDate)}</td>
                     <td {...cell('To')}>
@@ -146,6 +161,7 @@ export function QuotationsPage() {
             onPage={(next) => change({ page: String(next) }, true)}
             summary={showing(t, data)}
           />
+          <ExportButtons base="/api/v1/quotations/export" query={new URLSearchParams(filters).toString()} adminOnly fileStem="quotations" />
         </div>
       )}
     </section>

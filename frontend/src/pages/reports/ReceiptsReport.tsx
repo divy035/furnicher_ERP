@@ -1,5 +1,6 @@
 import type { ReceiptsReportResponse } from '../../api/types'
 import { CsvDownload } from '../../components/CsvDownload'
+import { ExportButtons } from '../../components/ExportButtons'
 import { CustomerFilterNote } from '../../components/CustomerFilterNote'
 import { DateRangeFields, RangeProblem } from '../../components/DateRange'
 import { LoadError, Loading } from '../../components/Feedback'
@@ -146,6 +147,7 @@ export function ReceiptsReport() {
         </div>
       )}
 
+      {!rangeInvalid && <ExportButtons base="/api/v1/reports/receipts" query={new URLSearchParams(filters).toString()} adminOnly fileStem="receipts-report" />}
       {!rangeInvalid && <CsvDownload path={`/api/v1/reports/receipts.csv?${new URLSearchParams(filters)}`} label="Download CSV (every payment in this period)" />}
     </section>
   )

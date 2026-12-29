@@ -5,6 +5,7 @@ import { ApiError, defaultMessage } from '../../api/ApiError'
 import type { PaymentResponse } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
 import { BalanceAmount } from '../../components/BalanceAmount'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading, Notice } from '../../components/Feedback'
 import { PrintLetterhead } from '../../components/PrintLetterhead'
 import { ReasonPanel } from '../../components/ReasonPanel'
@@ -74,7 +75,7 @@ function PaymentDetail({ paymentId }: { paymentId: string }) {
   return (
     <article aria-labelledby="payment-heading" className="document">
       <p className="no-print">
-        <Link to="/payments">{t('← All receipts')}</Link>
+        <Link to="/payments" className="back-link">{t('← All receipts')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
@@ -95,6 +96,7 @@ function PaymentDetail({ paymentId }: { paymentId: string }) {
           </button>
         </div>
       </div>
+      <ExportButtons base={`/api/v1/payments/${paymentId}/export`} fileStem={`receipt-${payment.receiptNumber}`} />
 
       <dl className="balance-summary" aria-label={t('Receipt summary')}>
         <div className="balance-main">

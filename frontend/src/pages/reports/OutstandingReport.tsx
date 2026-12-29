@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { OutstandingReportResponse } from '../../api/types'
 import { BalanceAmount } from '../../components/BalanceAmount'
 import { CsvDownload } from '../../components/CsvDownload'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
 import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
@@ -174,6 +175,7 @@ export function OutstandingReport() {
         </div>
       )}
 
+      <ExportButtons base="/api/v1/reports/outstanding" query={new URLSearchParams(filters).toString()} adminOnly fileStem="outstanding-report" />
       <CsvDownload path={`/api/v1/reports/outstanding.csv?${new URLSearchParams(filters)}`} label="Download CSV (all matching customers)" />
     </section>
   )

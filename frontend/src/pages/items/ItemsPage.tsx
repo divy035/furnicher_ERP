@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import type { ItemCategory, ItemListItem, PagedResult } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
 import { LoadError, Loading } from '../../components/Feedback'
-import { SelectField, TextField } from '../../components/FormFields'
+import { SelectField } from '../../components/FormFields'
+import { ListSearch } from '../../components/ListSearch'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, useListParams } from '../../hooks/useListParams'
@@ -67,6 +68,15 @@ export function ItemsPage() {
 
   const filtered = search !== '' || categoryId !== '' || status !== 'Active' || stock !== 'All'
   const data = list.data
+  const suggestions =
+    data && !list.loading && search !== '' && searchText.trim() === search
+      ? data.items.slice(0, 5).map((item) => ({
+          id: item.id,
+          title: item.name,
+          detail: `${item.code} · ${formatMoney(item.sellingPrice)}${item.tracksStock ? ` · ${t('Stock: {stock} {unit}', { stock: formatQuantity(item.currentStock), unit: item.unit })}` : ''}`,
+          to: `/items/${item.id}`,
+        }))
+      : undefined
 
   return (
     <section aria-labelledby="items-heading">
@@ -82,15 +92,14 @@ export function ItemsPage() {
         </div>
       </div>
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="item-search"
           label="Search items"
+          placeholder="Item name or code"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Item name or code"
+          suggestions={suggestions}
         />
         <SelectField
           id="item-category"

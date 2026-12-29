@@ -4,6 +4,7 @@ import { apiRequest } from '../../api/apiClient'
 import { ApiError, defaultMessage } from '../../api/ApiError'
 import type { SaleResponse } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading, Notice } from '../../components/Feedback'
 import { PrintLetterhead } from '../../components/PrintLetterhead'
 import { ReasonPanel } from '../../components/ReasonPanel'
@@ -72,7 +73,7 @@ function SaleDetail({ saleId }: { saleId: string }) {
   return (
     <article aria-labelledby="sale-heading" className="document">
       <p className="no-print">
-        <Link to="/sales">{t('← All invoices')}</Link>
+        <Link to="/sales" className="back-link">{t('← All invoices')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
@@ -93,6 +94,7 @@ function SaleDetail({ saleId }: { saleId: string }) {
           </button>
         </div>
       </div>
+      <ExportButtons base={`/api/v1/sales/${saleId}/export`} fileStem={`invoice-${sale.invoiceNumber}`} />
 
       <dl className="profile-list" aria-label={t('Invoice details')}>
         <div>
@@ -105,6 +107,14 @@ function SaleDetail({ saleId }: { saleId: string }) {
             </span>
           </dd>
         </div>
+        {sale.quotation && (
+          <div>
+            <dt>{t('From quotation')}</dt>
+            <dd>
+              <Link to={`/quotations/${sale.quotation.id}`}>{sale.quotation.quotationNumber}</Link>
+            </dd>
+          </div>
+        )}
         {sale.notes && (
           <div>
             <dt>{t('Notes')}</dt>

@@ -101,6 +101,30 @@ The Swagger page (Development only) only gets the first three, because it needs 
 - JSON reports are for Staff and Admin. **CSV downloads are Admin only**, rate-limited, and each one is written to the audit log (who, which report, which filters, how many rows).
 - **Spreadsheet formula injection is blocked.** A customer name or note such as `=HYPERLINK(...)` would run as a formula when someone opens the CSV in Excel. Any text cell that starts with `=`, `+`, `-` or `@` (also after spaces or tabs) gets a leading `'`, so Excel shows it as text. Cells with commas, quotes or line breaks are quoted properly.
 
+**Excel and PDF downloads**
+
+- **Who may download what:**
+  - One invoice, receipt or quotation: Staff and Admin (they can already open and print it).
+  - Whole lists and reports: **Admin only**. The server refuses Staff with 403, and the screens do not show those buttons to Staff.
+- **Same rules as the CSV downloads:**
+  - rate-limited
+  - at most 20,000 rows
+  - limited to the user's own business (another business's id gives 404)
+  - every list or report download is written to the audit log (format, filters, row count)
+- **No formulas in Excel files.** Every text value is written as a text cell (number format "@"), so text such as `=HYPERLINK(...)` can never become a formula. A test checks this.
+- **No caching.** Files are sent with `Cache-Control: no-store`. They are fetched with the login token (never a token in the URL) and saved by the browser.
+- **Fixed format list.** Only `.xlsx` and `.pdf` match a route; any other ending is 404.
+- **New packages:**
+  - ClosedXML (MIT licence)
+  - QuestPDF (Community licence; see [DEPLOYMENT.md](DEPLOYMENT.md) for its condition)
+
+**Global search** (`GET /api/v1/search`)
+
+- Staff and Admin only. Not shown to the Super Admin (the API refuses them with 403).
+- It searches only the user's own business.
+- At least 2 and at most 100 characters; wildcard characters are searched literally.
+- At most 5 hits per kind; item hits never include the cost price.
+
 **What the hardening tests check** (`Furniture.Tests/Hardening`): the endpoint authorization review above; garbage, tampered, expired, wrongly signed, wrong-issuer, wrong-audience, outdated-security-stamp and unsigned (`alg: none`) tokens all give 401, while a correctly built control token is accepted (so those refusals are for the right reason); security headers are present; error bodies leak nothing; hostile search text (`' OR 1=1 --`, `<script>`, very long text) is handled safely; a too-long field gives a 400 validation error.
 
 **Known limits (honest list)**

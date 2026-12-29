@@ -82,7 +82,7 @@ function ItemDetail({ itemId }: { itemId: string }) {
   return (
     <article aria-labelledby="item-heading">
       <p>
-        <Link to="/items">{t('← All items')}</Link>
+        <Link to="/items" className="back-link">{t('← All items')}</Link>
       </p>
 
       {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}

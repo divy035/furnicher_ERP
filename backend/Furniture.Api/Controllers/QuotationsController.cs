@@ -1,6 +1,7 @@
 using Furniture.Application.Common;
 using Furniture.Application.DTOs.Common;
 using Furniture.Application.DTOs.Quotations;
+using Furniture.Application.DTOs.Sales;
 using Furniture.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -57,4 +58,24 @@ public sealed class QuotationsController(IQuotationService quotations) : Control
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public Task<QuotationResponse> Update(Guid id, SaveQuotationRequest request, CancellationToken cancellationToken) =>
         quotations.UpdateAsync(id, request, cancellationToken);
+
+    /// <summary>
+    /// Make an invoice from this quotation: same lines, same total. In one transaction it saves the invoice
+    /// (linked to the quotation) and the customer's ledger charge. The work item must not keep stock.
+    /// </summary>
+    /// <response code="201">Invoice created; the body is the new invoice.</response>
+    /// <response code="400">Invalid input, inactive customer, or an item that is inactive or keeps stock. Nothing is saved.</response>
+    /// <response code="404">Quotation not found.</response>
+    /// <response code="409"><c>already_invoiced</c>: the quotation already has an active invoice; <c>stale_data</c>: it was edited meanwhile.</response>
+    [HttpPost("{id:guid}/invoice")]
+    [ProducesResponseType(typeof(SaleResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> MakeInvoice(Guid id, ConvertQuotationRequest request, [FromServices] ISaleService sales,
+        CancellationToken cancellationToken)
+    {
+        var invoice = await sales.CreateFromQuotationAsync(id, request, cancellationToken);
+        return Created($"/api/v1/sales/{invoice.Id}", invoice);
+    }
 }

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { BusinessProfile, QuotationLineResponse, QuotationResponse } from '../../api/types'
 import { useIsAdmin } from '../../auth/useAuth'
 import { TenantLogo } from '../../branding/TenantLogoProvider'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading, Notice } from '../../components/Feedback'
 import { useApiData } from '../../hooks/useApiData'
 import { useFlashNotice } from '../../hooks/useFlashNotice'
@@ -69,7 +70,7 @@ function QuotationDetail({ quotationId }: { quotationId: string }) {
     <article aria-label={t('Quotation {number}', { number: q.quotationNumber })}>
       <div className="no-print">
         <p>
-          <Link to="/quotations">← {t('All quotations')}</Link>
+          <Link to="/quotations" className="back-link">← {t('All quotations')}</Link>
         </p>
         {notice && <Notice onDismiss={dismissNotice}>{notice}</Notice>}
         {headerIncomplete && (
@@ -80,14 +81,34 @@ function QuotationDetail({ quotationId }: { quotationId: string }) {
             </p>
           </div>
         )}
+        {q.invoice && (
+          <div className="notice notice-success" role="status">
+            <p>
+              {t('Invoiced as')} <Link to={`/sales/${q.invoice.id}`}>{q.invoice.invoiceNumber}</Link>.{' '}
+              {t('An invoiced quotation cannot be changed. To change it, cancel that invoice first.')}
+            </p>
+          </div>
+        )}
         <div className="button-row">
-          <button type="button" className="button button-primary button-inline" onClick={() => window.print()}>
+          {!q.invoice && (
+            <Link to={`/quotations/${q.id}/invoice`} className="button button-primary button-inline">
+              {t('Make invoice →')}
+            </Link>
+          )}
+          <button
+            type="button"
+            className={`button ${q.invoice ? 'button-primary' : 'button-outline'} button-inline`}
+            onClick={() => window.print()}
+          >
             {t('Print / Save as PDF')}
           </button>
-          <Link to={`/quotations/${q.id}/edit`} className="button button-outline button-inline">
-            {t('Edit')}
-          </Link>
+          {!q.invoice && (
+            <Link to={`/quotations/${q.id}/edit`} className="button button-outline button-inline">
+              {t('Edit')}
+            </Link>
+          )}
         </div>
+        <ExportButtons base={`/api/v1/quotations/${q.id}/export`} fileStem={`quotation-${q.quotationNumber}`} />
         <p className="muted small">
           {q.quotationNumber} · {t('created {date}', { date: formatUtcDate(q.createdAtUtc) })}
           {q.createdBy && ` ${t('by {name}', { name: q.createdBy })}`}

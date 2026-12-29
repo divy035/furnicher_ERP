@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import type { PagedResult, PaymentListItem } from '../../api/types'
 import { CustomerFilterNote } from '../../components/CustomerFilterNote'
 import { DateRangeFields, RangeProblem } from '../../components/DateRange'
+import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
-import { SelectField, TextField } from '../../components/FormFields'
+import { SelectField } from '../../components/FormFields'
+import { ListSearch } from '../../components/ListSearch'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
@@ -51,18 +53,22 @@ export function PaymentsPage() {
   const sortRule = SORTS[sort]
   const rangeInvalid = isRangeInvalid(from, to)
 
+  /** The screen's filters; the Excel/PDF download uses the same ones (without paging). */
+  const filters: Record<string, string> = {
+    ...(search ? { search } : {}),
+    ...(customerId ? { customerId } : {}),
+    ...(mode ? { mode } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    status,
+    sortBy: sortRule.sortBy,
+    sortDirection: sortRule.sortDirection,
+  }
   const list = useApiData<PagedResult<PaymentListItem>>(
     rangeInvalid
       ? null
       : `/api/v1/payments?${new URLSearchParams({
-          ...(search ? { search } : {}),
-          ...(customerId ? { customerId } : {}),
-          ...(mode ? { mode } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          status,
-          sortBy: sortRule.sortBy,
-          sortDirection: sortRule.sortDirection,
+          ...filters,
           page: String(page),
           pageSize: String(PAGE_SIZE),
         })}`,
@@ -71,24 +77,35 @@ export function PaymentsPage() {
 
   const filtered = search !== '' || status !== 'All' || mode !== '' || from !== '' || to !== ''
   const data = list.data
+  const suggestions =
+    data && !list.loading && search !== '' && searchText.trim() === search
+      ? data.items.slice(0, 5).map((payment) => ({
+          id: payment.id,
+          title: `${payment.receiptNumber} · ${payment.customerName}`,
+          detail: `${formatDate(payment.paymentDate)} · ${formatMoney(payment.amount)} · ${t(modeLabel(payment.mode))}${payment.status === 'Reversed' ? ` · ${t('Reversed')}` : ''}`,
+          to: `/payments/${payment.id}`,
+        }))
+      : undefined
 
   return (
     <section aria-labelledby="payments-heading">
       <div className="page-head">
         <h1 id="payments-heading">{t('Receipts')}</h1>
+        <Link to="/payments/new" className="button button-primary button-inline">
+          {t('+ New receipt')}
+        </Link>
       </div>
 
       {customerId && <CustomerFilterNote customerId={customerId} what="receipts" onShowAll={() => change({ customerId: '' })} />}
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="payment-search"
           label="Search receipts"
+          placeholder="Receipt number, reference, or the customer's name, phone or code"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Receipt number, reference, or the customer's name, phone or code"
+          suggestions={suggestions}
         />
         <SelectField id="payment-status" label="Show" value={status} onChange={(value) => change({ status: value })} options={STATUS_OPTIONS} />
         <SelectField id="payment-mode" label="Payment mode" value={mode} onChange={(value) => change({ mode: value })} options={MODE_FILTER_OPTIONS} />
@@ -119,9 +136,9 @@ export function PaymentsPage() {
           ) : (
             <>
               <h2>{t('No receipts yet')}</h2>
-              <p>{t('To record a payment, open a customer and press “+ Record payment”.')}</p>
-              <Link to="/customers" className="button button-primary button-inline">
-                {t('Go to customers')}
+              <p>{t('Record the first payment: choose the customer, then enter the amount.')}</p>
+              <Link to="/payments/new" className="button button-primary button-inline">
+                {t('Record the first payment')}
               </Link>
             </>
           )}
@@ -170,6 +187,7 @@ export function PaymentsPage() {
             onPage={(next) => change({ page: String(next) }, true)}
             summary={showing(t, data)}
           />
+          <ExportButtons base="/api/v1/payments/export" query={new URLSearchParams(filters).toString()} adminOnly fileStem="receipts" />
         </div>
       )}
     </section>

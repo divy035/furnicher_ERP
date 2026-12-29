@@ -26,7 +26,7 @@ export function AdjustmentFormPage() {
         <h1>{t('Only an Admin can add an adjustment')}</h1>
         <p>{t("An adjustment changes a customer's balance without a sale or payment, so it is limited to Admins. Ask an Admin to add it.")}</p>
         <p>
-          <Link to={`/customers/${customerId}`}>{t('← Back to the customer')}</Link>
+          <Link to={`/customers/${customerId}`} className="back-link">{t('← Back to the customer')}</Link>
         </p>
       </section>
     )

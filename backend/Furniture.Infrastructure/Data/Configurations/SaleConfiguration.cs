@@ -7,6 +7,8 @@ namespace Furniture.Infrastructure.Data.Configurations;
 
 internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
 {
+    public const string QuotationActiveInvoiceIndex = "IX_Sales_QuotationId_Active";
+
     public void Configure(EntityTypeBuilder<Sale> b)
     {
         b.ToTable("Sales", t =>
@@ -29,8 +31,16 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             .HasFilter("[ClientRequestId] IS NOT NULL");
         b.HasIndex(x => x.InvoiceDate);
 
+        // One ACTIVE invoice per quotation. A cancelled one no longer counts, so it can be invoiced again.
+        b.HasIndex(x => x.QuotationId)
+            .IsUnique()
+            .HasFilter("[QuotationId] IS NOT NULL AND [Status] = 'Active'")
+            .HasDatabaseName(QuotationActiveInvoiceIndex);
+
         b.HasOne(x => x.Customer).WithMany(c => c.Sales)
             .HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Quotation).WithMany()
+            .HasForeignKey(x => x.QuotationId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ApplicationUser>().WithMany()
             .HasForeignKey(x => x.CancelledByUserId).OnDelete(DeleteBehavior.Restrict);
 
@@ -41,6 +51,8 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
 
 internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
 {
+    public const int SaleLineNameMaxLength = 300;
+
     public void Configure(EntityTypeBuilder<SaleLine> b)
     {
         b.ToTable("SaleLines", t =>
@@ -53,7 +65,8 @@ internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
         });
 
         b.HasKey(x => x.Id);
-        b.Property(x => x.ItemName).HasMaxLength(200).IsRequired();
+        // 300: a line made from a quotation carries the work description with its size (see SaleService).
+        b.Property(x => x.ItemName).HasMaxLength(SaleLineNameMaxLength).IsRequired();
         b.Property(x => x.Unit).HasMaxLength(20).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(ConfigurationHelpers.QuantityPrecision, ConfigurationHelpers.QuantityScale);
         b.Property(x => x.TaxRatePercent).HasPrecision(5, 2);

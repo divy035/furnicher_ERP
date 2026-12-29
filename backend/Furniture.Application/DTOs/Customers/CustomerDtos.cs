@@ -68,12 +68,16 @@ public sealed class CustomerListQuery
 {
     /// <summary>Part of the name, phone number or customer code.</summary>
     public string? Search { get; set; }
+    /// <summary>Where to look for <see cref="Search"/>: everywhere (default), or only the name, code or phone.</summary>
+    public CustomerSearchField SearchIn { get; set; } = CustomerSearchField.All;
     public CustomerStatusFilter Status { get; set; } = CustomerStatusFilter.Active;
     public CustomerSortBy SortBy { get; set; } = CustomerSortBy.Name;
     public SortDirection SortDirection { get; set; } = SortDirection.Asc;
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
 }
+
+public enum CustomerSearchField { All, Name, Code, Phone }
 
 public enum CustomerStatusFilter
 {

@@ -51,10 +51,17 @@ public sealed class CustomerService(
 
             // EF Core sends "term" as a parameter and escapes LIKE wildcards (% _ [), so this is
             // safe from SQL injection and a search for "%" does not match everything.
-            customers = customers.Where(c =>
-                c.Name.Contains(term) ||
-                c.Code.Contains(term) ||
-                (phoneTerm != null && c.Phone.Contains(phoneTerm)));
+            customers = query.SearchIn switch
+            {
+                CustomerSearchField.Name => customers.Where(c => c.Name.Contains(term)),
+                CustomerSearchField.Code => customers.Where(c => c.Code.Contains(term)),
+                // "Phone" with no digits in the text can match nothing.
+                CustomerSearchField.Phone => customers.Where(c => phoneTerm != null && c.Phone.Contains(phoneTerm)),
+                _ => customers.Where(c =>
+                    c.Name.Contains(term) ||
+                    c.Code.Contains(term) ||
+                    (phoneTerm != null && c.Phone.Contains(phoneTerm))),
+            };
         }
 
         var totalCount = await customers.CountAsync(cancellationToken);

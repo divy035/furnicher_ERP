@@ -25,9 +25,9 @@ React + TypeScript + Vite. **Phase 9 (foundation):** login, logout, protected pa
 | `/quotations` | Quotation list: search (number or party), dates, sort, pages | yes | |
 | `/quotations/new`, `/quotations/:id/edit` | Item, size in inches (L × W × D), nangs, rate → Sq. Ft. and amount worked out live; terms | yes | |
 | `/quotations/:id` | The quotation on the business letterhead (QUOTATION bar, To/Date, table, Grand Total, amount in words, terms, signatory), Print / Save as PDF | yes | |
-| `/reports/outstanding` | Who owes money (or paid in advance): kind, search, minimum amount, sort, pages, totals | yes | CSV download |
-| `/reports/sales` | Sales per day or month for a period (cancelled invoices shown separately) | yes | CSV download |
-| `/reports/receipts` | Money received per day or month, split by payment mode (reversed payments shown separately) | yes | CSV download |
+| `/reports/outstanding` | Who owes money (or paid in advance): kind, search, minimum amount, sort, pages, totals | yes | CSV, Excel and PDF download |
+| `/reports/sales` | Sales per day or month for a period (cancelled invoices shown separately) | yes | CSV, Excel and PDF download |
+| `/reports/receipts` | Money received per day or month, split by payment mode (reversed payments shown separately) | yes | CSV, Excel and PDF download |
 | `/settings` | Business details printed on quotations (name, owner, mobile, tagline, address, GSTIN). Opened from the ⚙ menu → "Business details" (not in the sidebar). | view only | **Edit** |
 | `/platform` | **Super Admin only** ("Platform"): explains that businesses are managed through the API (`/api/v1/tenants`, Swagger); the app has no business-management screen. Business users get "Page not found"; the Super Admin sees no business screens. | no | no |
 
@@ -44,7 +44,19 @@ pages pass English. Table cells use `{...cell('Date')}` (`useCellLabel`): `data-
 use it), `data-title` is the translated label the phone layout shows. The language can also be chosen on the login
 page. The choice is saved as `localStorage["furniture-khata-language"]` (`gu`/`hi`; removed for English) — a
 display preference only. **Stays in English:** error messages that come from the server, CSV files, dates, and
-the amount in words.
+the amount in words. The **printed quotation** (`/quotations/:id`) is always English too (`lang="en"`); only the
+buttons around it follow the chosen language.
+
+**Search box (header, `src/components/GlobalSearch.tsx`).** It searches customers, items, invoices, receipts and
+quotations at once (`GET /api/v1/search`), from 2 letters, after a short pause. Results are grouped (at most 5 per
+kind, plus an "All … matching" row that opens the list screen with that search). Keys: `/` jumps to the box, ↑/↓
+move, Enter opens, Escape closes. Not shown to the Super Admin.
+
+**Excel / PDF buttons (`src/components/ExportButtons.tsx`).** "Download: Excel | PDF" on one invoice, receipt
+and quotation (everyone), and on the invoice, receipt and quotation lists and the three reports (**Admin only**;
+the server refuses Staff with 403). Lists and reports send the screen's current filters without paging. The
+files are made by the server, always in English, with the letterhead; they are fetched with the token
+(`apiDownload`) and saved by the browser.
 
 **Branding (OM INTERIOR).** The theme uses the logo's colours (`src/index.css` `:root`: teal `#23807D`, light teal
 `#3DB3AE`, slate `#2E3B3B`, grey `#5F6B6B`). `public/brand/om-interior-logo.svg` is the original logo file
@@ -172,6 +184,18 @@ frontend/
 - **Invoice totals on the form are an estimate.** The form shows `quantity × price − discount` (calculated in whole paise, rounding like the server) so staff see roughly what will be charged. The saved invoice from the server is what counts. No tax is added.
 - **A retry can never save the same invoice or payment twice.** Each invoice/payment gets a random `clientRequestId`. If the request fails (for example the connection drops) and the user presses the button again **without changing anything**, the same id is sent and the server returns the original instead of creating a second one. Changing anything gives a new id. (Only the most recent attempt is remembered.)
 - **Search, filter, sort and page live in the address** (`/customers?search=ram&status=All&sort=balance&page=2`), so the browser's Back button returns to the same list. Typing in the search box waits 300 ms after the last key. Unknown values in the address fall back to the defaults.
+- **Every dropdown is `components/Dropdown.tsx`** (`SelectField` uses it). It is a button that opens a list with its own search box inside: typing narrows the choices, with "3 of 8", ↑/↓, Enter and Esc. It follows the ARIA select-only combobox pattern. In tests use `chooseOption` / `readOptions` from `test/dropdown.ts` (not `user.selectOptions`).
+- **List search bar** (`components/ListSearch.tsx`):
+  - One plain search box that searches every field. There is no "Search by" dropdown: the owner removed it on 2026-12-29. The API still accepts `searchIn`, but the screens never send it.
+  - While typing, up to 5 matches show under the box. ↑/↓ move, Enter or a click opens one, Escape closes. They come from the same list answer, so there is no extra request.
+  - The filters sit in one bar with the search.
+- **Menu in work order:**
+  - Dashboard.
+  - Sales: 1 Quotations → 2 Invoices → 3 Receipts.
+  - Masters: Customers, Items, Categories.
+  - Reports.
+  - "+ New invoice" and "+ New receipt" first ask which customer (`/sales/new`, `/payments/new`).
+  - Every inner page has a "←" back link.
 - **The ledger opens on the newest page** (the server sends oldest first, 100 per page), and you can step back with "Older entries".
 - **Sensitive actions ask first.** Deactivate customer shows an in-page "Are you sure?" panel and the server's reason if it refuses (for example the balance is not ₹0). Deactivate and Activate are shown to Admins only; the API enforces this too.
 - **Someone else changed the customer?** Saving sends the `rowVersion` that was loaded. If the server answers `stale_data`, the form offers "Load the latest version". A phone number that another customer already has (`duplicate_phone`) is shown next to the phone box with a "Save anyway" tick.

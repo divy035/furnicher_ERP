@@ -1,5 +1,42 @@
-import { describe, expect, it } from 'vitest'
-import { readChoice, readDate, readPage } from './useListParams'
+import { act, renderHook } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import { readChoice, readDate, readPage, useListParams } from './useListParams'
+
+describe('useListParams', () => {
+  it('keeps the paused search when a filter changes before the screen renders again', () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(MemoryRouter, { initialEntries: ['/list'] }, children)
+      const { result } = renderHook(() => useListParams(), { wrapper })
+
+      act(() => result.current.onSearchInput('CHQ'))
+      const changeFromOldRender = result.current.change
+      act(() => {
+        vi.advanceTimersByTime(300) // the search lands in the address...
+        changeFromOldRender({ status: 'Reversed' }) // ...and a filter changes in the same moment
+      })
+
+      expect(result.current.params.get('search')).toBe('CHQ')
+      expect(result.current.params.get('status')).toBe('Reversed')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clearAll keeps only the named parameters', () => {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(MemoryRouter, { initialEntries: ['/list?customerId=5&search=a&status=All&page=3'] }, children)
+    const { result } = renderHook(() => useListParams(), { wrapper })
+
+    act(() => result.current.clearAll(['customerId']))
+
+    expect(result.current.params.toString()).toBe('customerId=5')
+    expect(result.current.searchText).toBe('')
+  })
+})
 
 describe('readPage', () => {
   it.each([

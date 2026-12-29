@@ -21,7 +21,7 @@ export function CategoriesPage() {
   return (
     <section aria-labelledby="categories-heading">
       <p>
-        <Link to="/items">{t('← All items')}</Link>
+        <Link to="/items" className="back-link">{t('← All items')}</Link>
       </p>
       <h1 id="categories-heading">{t('Item categories')}</h1>
 

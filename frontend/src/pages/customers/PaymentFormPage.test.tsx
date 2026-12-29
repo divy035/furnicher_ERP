@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { chooseOption, readOptions } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { BalanceSummary, PaymentResponse } from '../../api/types'
 import { isGuid } from '../../lib/requestId'
@@ -43,7 +44,7 @@ describe('Record payment: the form', () => {
     await openForm()
 
     expect(screen.getByText(/C-00012 · 98765 43210/)).toHaveTextContent('Balance right now: ₹9,000.00 Due')
-    expect(screen.getByLabelText('Payment mode')).toHaveValue('Cash')
+    expect(screen.getByLabelText('Payment mode')).toHaveAttribute('data-value', 'Cash')
     expect(screen.getByLabelText('Payment date')).toHaveValue(todayInIndia())
     expect(screen.getByLabelText('Payment date')).toHaveAttribute('max', todayInIndia())
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
@@ -52,9 +53,9 @@ describe('Record payment: the form', () => {
 
   it('offers every payment mode', async () => {
     server()
-    await openForm()
+    const user = await openForm()
 
-    const options = Array.from(screen.getByLabelText<HTMLSelectElement>('Payment mode').options).map((o) => [o.value, o.textContent])
+    const options = await readOptions(user, screen.getByLabelText('Payment mode'))
 
     expect(options).toEqual([
       ['Cash', 'Cash'],
@@ -181,14 +182,14 @@ describe('Record payment: checking before sending', () => {
     expect(screen.getByLabelText('Reference or transaction ID (optional)')).not.toHaveAttribute('aria-required')
     await enterAmount(user, '5000')
 
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'Cheque')
+    await chooseOption(user, screen.getByLabelText('Payment mode'), 'Cheque')
     expect(screen.getByLabelText('Cheque number')).toHaveAttribute('aria-required', 'true')
     await user.click(saveButton())
 
     expect(screen.getByText('Enter the cheque number.')).toBeInTheDocument()
     expect(api.count(PAYMENTS)).toBe(0)
 
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'Cash')
+    await chooseOption(user, screen.getByLabelText('Payment mode'), 'Cash')
 
     expect(screen.queryByText('Enter the cheque number.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Reference or transaction ID (optional)')).toBeInTheDocument()
@@ -200,7 +201,7 @@ describe('Record payment: saving', () => {
     const api = server()
     const user = await openForm()
     await enterAmount(user, '5000')
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'Upi')
+    await chooseOption(user, screen.getByLabelText('Payment mode'), 'Upi')
     fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2026-12-01' } })
     await user.type(screen.getByLabelText('Reference or transaction ID (optional)'), ' UTR12345 ')
     await user.type(screen.getByLabelText('Notes (optional)'), 'Part payment')

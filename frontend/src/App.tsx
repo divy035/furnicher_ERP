@@ -3,6 +3,8 @@ import { ProtectedRoute } from './auth/ProtectedRoute'
 import { useIsSuperAdmin } from './auth/useAuth'
 import { AppLayout } from './components/AppLayout'
 import { AdjustmentFormPage } from './pages/customers/AdjustmentFormPage'
+import { ChooseCustomerPage } from './pages/customers/ChooseCustomerPage'
+import { DashboardPage } from './pages/dashboard/DashboardPage'
 import { CustomerDetailPage } from './pages/customers/CustomerDetailPage'
 import { CustomerFormPage } from './pages/customers/CustomerFormPage'
 import { CustomersPage } from './pages/customers/CustomersPage'
@@ -19,6 +21,7 @@ import { PaymentsPage } from './pages/payments/PaymentsPage'
 import { PlatformPage } from './pages/platform/PlatformPage'
 import { QuotationDetailPage } from './pages/quotations/QuotationDetailPage'
 import { QuotationFormPage } from './pages/quotations/QuotationFormPage'
+import { QuotationInvoicePage } from './pages/quotations/QuotationInvoicePage'
 import { QuotationsPage } from './pages/quotations/QuotationsPage'
 import { BusinessSettingsPage } from './pages/settings/BusinessSettingsPage'
 import { OutstandingReport } from './pages/reports/OutstandingReport'
@@ -31,9 +34,11 @@ import { SalesPage } from './pages/sales/SalesPage'
 /**
  * All screens. Everything except /login sits inside <ProtectedRoute>, so a visitor who is not logged in
  * is sent to the login page first (also for URLs that do not exist, just like the API answers 401
- * for unknown URLs). There is deliberately no dashboard: after login you land on Customers / Khata.
+ * for unknown URLs). After login you land on the Dashboard.
  *
- *   /customers                       the customer list (home)
+ *   /dashboard                       today's figures, latest invoices/quotations, biggest dues, quick start (home)
+ *   /sales/new, /payments/new        step 1 of a new invoice / receipt: choose the customer
+ *   /customers                       the customer list
  *   /customers/new                   add a customer
  *   /customers/:id                   one customer: details and khata (ledger)
  *   /customers/:id/edit              change a customer's details
@@ -55,7 +60,8 @@ import { SalesPage } from './pages/sales/SalesPage'
  *   /quotations                      the quotation (estimate) list
  *   /quotations/new                  make a quotation (size in inches → Sq. Ft. → amount)
  *   /quotations/:id                  one quotation, printable like the business's letterhead
- *   /quotations/:id/edit             change a quotation (it never touches khata or stock)
+ *   /quotations/:id/edit             change a quotation (it never touches khata or stock; not once invoiced)
+ *   /quotations/:id/invoice          make an invoice from it: same lines, same total (step 2 of the sales flow)
  *   /settings                        business details printed on quotations (Admin edits)
  *
  *   /reports/outstanding             who owes money
@@ -85,6 +91,8 @@ export function App() {
           </Route>
 
           <Route element={<BusinessOnly />}>
+            <Route path="dashboard" element={<DashboardPage />} />
+
             <Route path="customers" element={<CustomersPage />} />
             <Route path="customers/new" element={<CustomerFormPage />} />
             <Route path="customers/:customerId" element={<CustomerDetailPage />} />
@@ -100,14 +108,17 @@ export function App() {
             <Route path="items/:itemId/edit" element={<ItemFormPage />} />
 
             <Route path="sales" element={<SalesPage />} />
+            <Route path="sales/new" element={<ChooseCustomerPage key="sale" kind="sale" />} />
             <Route path="sales/:saleId" element={<SaleDetailPage />} />
             <Route path="payments" element={<PaymentsPage />} />
+            <Route path="payments/new" element={<ChooseCustomerPage key="payment" kind="payment" />} />
             <Route path="payments/:paymentId" element={<PaymentDetailPage />} />
 
             <Route path="quotations" element={<QuotationsPage />} />
             <Route path="quotations/new" element={<QuotationFormPage />} />
             <Route path="quotations/:quotationId" element={<QuotationDetailPage />} />
             <Route path="quotations/:quotationId/edit" element={<QuotationFormPage />} />
+            <Route path="quotations/:quotationId/invoice" element={<QuotationInvoicePage />} />
 
             <Route path="settings" element={<BusinessSettingsPage />} />
 
@@ -126,9 +137,9 @@ export function App() {
   )
 }
 
-/** After login: business users start at Customers / Khata, the Super Admin at the platform page. */
+/** After login: business users start at the Dashboard, the Super Admin at the platform page. */
 function HomeRedirect() {
-  return <Navigate to={useIsSuperAdmin() ? '/platform' : '/customers'} replace />
+  return <Navigate to={useIsSuperAdmin() ? '/platform' : '/dashboard'} replace />
 }
 
 /** Business screens. The Super Admin has no business data, so they are sent to their own page. */

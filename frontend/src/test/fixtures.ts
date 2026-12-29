@@ -229,6 +229,7 @@ export function saleResponse(over: Partial<SaleResponse> = {}): SaleResponse {
     cancellationDate: null,
     createdAtUtc: '2026-12-05T06:00:00Z',
     createdBy: 'owner',
+    quotation: null,
     ...over,
   }
 }

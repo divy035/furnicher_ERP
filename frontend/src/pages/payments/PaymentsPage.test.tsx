@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import { installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
 import { CUSTOMER_ID, PAYMENT_ID, customer, paged, paymentRow } from '../../test/fixtures'
@@ -67,11 +68,11 @@ describe('Receipts page', () => {
     await screen.findByRole('table', { name: 'Receipts' })
 
     await user.type(screen.getByLabelText('Search receipts'), 'CHQ')
-    await user.selectOptions(screen.getByLabelText('Show'), 'Reversed')
-    await user.selectOptions(screen.getByLabelText('Payment mode'), 'Cheque')
+    await chooseOption(user, screen.getByLabelText('Show'), 'Reversed')
+    await chooseOption(user, screen.getByLabelText('Payment mode'), 'Cheque')
     fireEvent.change(screen.getByLabelText('Payment date from'), { target: { value: '2026-12-01' } })
     fireEvent.change(screen.getByLabelText('Payment date to'), { target: { value: '2026-12-31' } })
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'amount-high')
+    await chooseOption(user, screen.getByLabelText('Sort by'), 'amount-high')
 
     await waitFor(() => {
       const query = queryOf(api.lastCall(PAYMENTS))
@@ -131,11 +132,12 @@ describe('Receipts page', () => {
     await waitFor(() => expect(queryOf(api.lastCall(PAYMENTS)).get('page')).toBe('2'))
   })
 
-  it('says there are no receipts yet and points to the customers', async () => {
+  it('says there are no receipts yet and starts a new receipt (choose the customer first)', async () => {
     server({ [PAYMENTS]: () => jsonResponse(200, paged([])) })
     renderApp(['/payments'])
     expect(await screen.findByRole('heading', { name: 'No receipts yet' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to customers' })).toHaveAttribute('href', '/customers')
+    expect(screen.getByRole('link', { name: 'Record the first payment' })).toHaveAttribute('href', '/payments/new')
+    expect(screen.getByRole('link', { name: '+ New receipt' })).toHaveAttribute('href', '/payments/new')
   })
 
   it('says nothing matches a filter and clears the filters but keeps the customer', async () => {

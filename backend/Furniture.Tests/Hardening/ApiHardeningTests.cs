@@ -38,7 +38,10 @@ public sealed partial class ApiHardeningTests(ApiFactory factory)
                 continue;
             }
 
-            var url = "/" + RouteParameter().Replace(endpoint.RoutePattern.RawText!, Guid.NewGuid().ToString());
+            // An id becomes a new Guid; the file format of a download ("{format:regex(^(xlsx|pdf)$)}") becomes "xlsx",
+            // because any other value does not match the route at all (404) and would hide the permission check.
+            var url = "/" + RouteParameter().Replace(endpoint.RoutePattern.RawText!,
+                match => match.Value.StartsWith("{format", StringComparison.Ordinal) ? "xlsx" : Guid.NewGuid().ToString());
             var anonymous = endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null;
             // Super-Admin-only endpoints (tenant management) must refuse a business Staff user too.
             var adminOnly = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>()

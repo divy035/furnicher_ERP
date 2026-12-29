@@ -1,4 +1,5 @@
 import { useT } from '../i18n/i18nContext'
+import { Dropdown } from './Dropdown'
 
 // Labels, hints, options and error messages are given in English and translated here, so every form follows
 // the chosen language. A text without a translation (a customer's name, a server message) stays as it is.
@@ -87,7 +88,7 @@ export function SelectField({ id, label, error, hint, required, disabled, value,
   const t = useT()
   return (
     <div className={`field${error ? ' field-invalid' : ''}`}>
-      <label htmlFor={id} data-required={required ? 'true' : undefined}>
+      <label id={`${id}-label`} htmlFor={id} data-required={required ? 'true' : undefined}>
         {t(label)}
       </label>
       {hint && (
@@ -95,21 +96,17 @@ export function SelectField({ id, label, error, hint, required, disabled, value,
           {t(hint)}
         </p>
       )}
-      <select
+      <Dropdown
         id={id}
+        labelId={`${id}-label`}
         value={value}
+        options={options}
+        onChange={onChange}
         disabled={disabled}
-        aria-invalid={error ? true : undefined}
-        aria-required={required ? true : undefined}
-        aria-describedby={describedBy(id, hint, error)}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {t(option.label)}
-          </option>
-        ))}
-      </select>
+        invalid={Boolean(error)}
+        required={required}
+        describedBy={describedBy(id, hint, error)}
+      />
       {error && (
         <p id={`${id}-error`} className="field-error">
           {t(error)}
