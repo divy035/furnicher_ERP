@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatUtcDate, isRangeInvalid, todayInIndia } from './dates'
+import { addDays, addMonths, formatDate, formatUtcDate, isRangeInvalid, parseDateInput, todayInIndia, weekdayOf } from './dates'
 
 describe('todayInIndia', () => {
   it('uses the Indian calendar day, not the computer time zone', () => {
@@ -61,5 +61,43 @@ describe('isRangeInvalid', () => {
     expect(isRangeInvalid('', '2026-12-01')).toBe(false)
     expect(isRangeInvalid('', '')).toBe(false)
     expect(isRangeInvalid('2025-12-31', '2026-01-01')).toBe(false) // across a year end
+  })
+})
+
+describe('parseDateInput (what a person types in a date box, day first)', () => {
+  it.each([
+    ['31-12-2026', '2026-12-31'],
+    ['31/12/2026', '2026-12-31'],
+    ['31.12.26', '2026-12-31'],
+    ['1-2-2026', '2026-02-01'],
+    ['31122026', '2026-12-31'],
+    ['31 Dec 2026', '2026-12-31'],
+    ['31 december 2026', '2026-12-31'],
+    ['2026-12-31', '2026-12-31'],
+    ['  ', ''],
+  ])('"%s" -> "%s"', (typed, expected) => {
+    expect(parseDateInput(typed)).toBe(expected)
+  })
+
+  it.each(['31-02-2026', '32-12-2026', '12-13-2026', '31 abc 2026', '3112', 'tomorrow', '01-01-1800'])('"%s" is not a date', (typed) => {
+    expect(parseDateInput(typed)).toBeNull()
+  })
+})
+
+describe('calendar arithmetic', () => {
+  it('adds days across months, years and a leap day', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29')
+  })
+
+  it('adds months and keeps the day only when the month has it', () => {
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28')
+    expect(addMonths('2026-12-15', 1)).toBe('2027-01-15')
+    expect(addMonths('2026-01-15', -12)).toBe('2025-01-15')
+  })
+
+  it('knows the weekday (0 = Sunday)', () => {
+    expect(weekdayOf('2026-12-31')).toBe(4)
+    expect(weekdayOf('2026-01-04')).toBe(0)
   })
 })

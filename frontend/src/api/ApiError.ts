@@ -118,6 +118,12 @@ export function defaultMessage(status: number): string {
       return 'The request is too large.'
     case 429:
       return 'Too many attempts. Please wait a minute and try again.'
+    // A gateway (the dev proxy, IIS, a load balancer) answered for the API: it is stopped, starting or restarting.
+    // Not a bug in what the user did, so say so instead of "something went wrong".
+    case 502:
+    case 503:
+    case 504:
+      return 'The server is not reachable right now: it may be stopped or restarting. Please try again in a minute. If it continues, tell the administrator.'
     default:
       return status >= 500
         ? 'Something went wrong on the server. Please try again. If it continues, tell the administrator.'

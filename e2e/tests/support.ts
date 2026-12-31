@@ -169,8 +169,34 @@ export async function uiLogin(page: Page, userName: string, password: string) {
   await page.getByLabel('User name').fill(userName)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Log in' }).click()
-  await page.waitForURL('**/customers')
-  await page.getByRole('heading', { level: 1, name: 'Customers / Khata' }).waitFor()
+  // A business user lands on the Dashboard (the Super Admin would land on /platform).
+  await page.waitForURL('**/dashboard')
+  await page.getByRole('heading', { level: 1, name: 'Dashboard' }).waitFor()
+}
+
+/**
+ * Picks a choice in one of the app's dropdowns. They are not <select> elements (selectOption does not work):
+ * a button with role "combobox" named by its label opens a list with a filter box and role "option" rows.
+ */
+export async function choose(page: Page, label: string, option: string | RegExp) {
+  const box = dropdown(page, label)
+  await box.click()
+  const list = page.getByRole('listbox')
+  await list.getByRole('option', { name: option, exact: typeof option === 'string' }).click()
+  await expect(list).toHaveCount(0) // the list closes after a choice
+  await expect(box).toContainText(option)
+}
+
+/** The dropdown button named by its label. A required field's label ends in a CSS "*", which browsers count in the name. */
+export function dropdown(page: Page, label: string) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return page.getByRole('combobox', { name: new RegExp(`^${escaped}( \\*)?$`) })
+}
+
+/** The item picker of the invoice form: type, then click the matching suggestion. */
+export async function pickItem(page: Page, typed: string, option: string | RegExp) {
+  await page.getByPlaceholder('Type an item code or name').fill(typed)
+  await page.getByRole('option', { name: option }).first().click()
 }
 
 export function idFromUrl(page: Page, what: string): string | undefined {

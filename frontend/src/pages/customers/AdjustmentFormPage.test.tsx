@@ -134,7 +134,7 @@ describe('Add adjustment', () => {
   it('does not allow a date in the future (the box stops at today)', async () => {
     await openForm()
 
-    expect(screen.getByLabelText('Date')).toHaveAttribute('max', todayInIndia())
+    expect(screen.getByLabelText('Date')).toHaveAttribute('data-max', todayInIndia())
   })
 })
 

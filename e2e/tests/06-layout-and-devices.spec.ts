@@ -32,13 +32,14 @@ for (const size of sizes) {
       }
 
       await page.goto('/login')
-      await expect(page.getByRole('heading', { level: 1, name: 'Furniture Khata' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible()
       await noSidewaysScroll('login')
 
       await uiLogin(page, adminUser(), adminPassword())
-      await noSidewaysScroll('customers list')
+      await noSidewaysScroll('dashboard')
 
       const screens: Array<[string, string, string | RegExp]> = [
+        ['customers list', '/customers', 'Customers / Khata'],
         ['customer khata', `/customers/${customer.id}`, customer.name],
         ['new customer', '/customers/new', 'New customer'],
         ['items list', '/items', 'Items & stock'],
@@ -53,6 +54,9 @@ for (const size of sizes) {
         ['outstanding report', '/reports/outstanding', /./],
         ['sales report', '/reports/sales', /./],
         ['receipts report', '/reports/receipts', /./],
+        ['quotations list', '/quotations', 'Quotations'],
+        ['new quotation', '/quotations/new', 'New quotation'],
+        ['item categories', '/items/categories', 'Item categories'],
       ]
       for (const [label, path, heading] of screens) {
         await page.goto(path)
@@ -87,10 +91,13 @@ for (const size of sizes) {
     test('the main menu is reachable', async ({ page }) => {
       await uiLogin(page, adminUser(), adminPassword())
       const nav = page.locator('.main-nav')
-      for (const label of ['Customers / Khata', 'Items', 'Invoices', 'Receipts', 'Reports']) {
-        await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
+      // ERP-style menu: Dashboard, then the sales flow (quotation -> invoice -> receipt), masters and reports.
+      const labels = ['Dashboard', 'Quotations', 'Invoices', 'Receipts', 'Customers / Khata', 'Items', 'Item categories', 'Who owes money', 'Sales by period', 'Money received']
+      for (const label of labels) {
+        const link = nav.getByRole('link', { name: label, exact: true })
+        await link.scrollIntoViewIfNeeded() // on a phone the menu may need scrolling
+        await expect(link).toBeVisible()
       }
-      await expect(page.getByText(/dashboard/i)).toHaveCount(0) // the owner asked for no dashboard
     })
   })
 }

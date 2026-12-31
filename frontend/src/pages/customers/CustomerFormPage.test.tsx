@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { chooseOption } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { CustomerResponse } from '../../api/types'
-import { todayInIndia } from '../../lib/dates'
+import { formatDate, todayInIndia } from '../../lib/dates'
 import { bodyOf, installFakeApi, jsonResponse, problem, type FakeHandler } from '../../test/fakeApi'
 import { CUSTOMER_ID, customer, ledgerResponse, twoEntries } from '../../test/fixtures'
 import { currentPath, findHeading, renderApp, sessionHandlers } from '../../test/renderApp'
@@ -34,8 +34,8 @@ describe('New customer', () => {
     expect(screen.getByLabelText('Phone')).toHaveAttribute('type', 'tel')
     expect(screen.getByLabelText('Email (optional)')).toHaveAttribute('type', 'email')
     expect(screen.getByRole('group', { name: 'Opening balance (optional)' })).toBeInTheDocument()
-    expect(screen.getByLabelText('As of date')).toHaveValue(todayInIndia())
-    expect(screen.getByLabelText('As of date')).toHaveAttribute('max', todayInIndia())
+    expect(screen.getByLabelText('As of date')).toHaveValue(formatDate(todayInIndia()))
+    expect(screen.getByLabelText('As of date')).toHaveAttribute('data-max', todayInIndia())
     expect(screen.getByRole('link', { name: '← Back to customers' })).toHaveAttribute('href', '/customers')
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/customers')
   })

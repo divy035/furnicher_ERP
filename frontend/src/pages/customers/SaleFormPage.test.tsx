@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { SaleResponse } from '../../api/types'
 import { isGuid } from '../../lib/requestId'
-import { todayInIndia } from '../../lib/dates'
+import { formatDate, todayInIndia } from '../../lib/dates'
 import { bodyOf, installFakeApi, jsonResponse, problem, queryOf, type FakeHandler } from '../../test/fakeApi'
 import { CUSTOMER_ID, customer, itemRow, ledgerResponse, paged, saleResponse, twoEntries } from '../../test/fixtures'
 import { findHeading, renderApp, sessionHandlers, type User } from '../../test/renderApp'
@@ -78,8 +78,8 @@ describe('New invoice: the form', () => {
     expect(screen.getByText(/C-00012 · 98765 43210/)).toHaveTextContent('Balance right now: ₹9,000.00 Due')
     expect(screen.getByRole('link', { name: '← Back to Ramesh Kumar' })).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
-    expect(screen.getByLabelText('Invoice date')).toHaveValue(todayInIndia())
-    expect(screen.getByLabelText('Invoice date')).toHaveAttribute('max', todayInIndia())
+    expect(screen.getByLabelText('Invoice date')).toHaveValue(formatDate(todayInIndia()))
+    expect(screen.getByLabelText('Invoice date')).toHaveAttribute('data-max', todayInIndia())
     expect(quantity()).toHaveValue('1')
   })
 
@@ -599,7 +599,7 @@ describe('New invoice: saving', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(/cannot reach the server/i)
       expect(screen.getByRole('alert')).toHaveTextContent('It is safe to press “Create invoice” again: the same invoice is never created twice.')
       await user.click(createButton()) // 2nd try, nothing changed
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong on the server/i))
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/not reachable right now/))
       await user.type(screen.getByLabelText('Notes (optional)'), 'Deliver on Sunday') // the invoice is now a different one
       await user.click(createButton()) // 3rd try
 

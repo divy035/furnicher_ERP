@@ -494,3 +494,6 @@ backups/
 # Frontend (Phase 9+)
 node_modules/
 frontend/dist/
+
+# Screenshots and logs written by the Playwright MCP browser tool
+.playwright-mcp/

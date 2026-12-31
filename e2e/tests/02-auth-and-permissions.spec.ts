@@ -55,8 +55,8 @@ test.describe('login, logout, sessions', () => {
 
     await uiLogin(page, staff.userName, staff.password)
     await page.reload() // the access token lives only in memory; the cookie brings the session back
-    await expect(page.getByRole('heading', { level: 1, name: 'Customers / Khata' })).toBeVisible()
-    await expect(page.url()).toContain('/customers')
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
+    await expect(page.url()).toContain('/dashboard')
 
     await page.getByRole('button', { name: 'Settings' }).click() // Log out lives in the ⚙ menu
     await page.getByRole('button', { name: 'Log out' }).click()
@@ -65,7 +65,7 @@ test.describe('login, logout, sessions', () => {
 
     await page.goto('/customers')
     await page.waitForURL('**/login**')
-    await expect(page.getByRole('heading', { level: 1, name: 'Furniture Khata' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('heading', { level: 1, name: 'Customers / Khata' })).toHaveCount(0)
   })

@@ -39,8 +39,8 @@ const salesReport = (over: Partial<SalesReportResponse> = {}): SalesReportRespon
   groupBy: 'Day',
   summary: { invoiceCount: 3, subTotal: 52000, discountTotal: 2000, grandTotal: 50000, cancelledInvoiceCount: 1, cancelledTotal: 1234.5 },
   rows: [
-    { period: '2026-12-02', label: '02 Dec 2026', invoiceCount: 2, subTotal: 30000, discountTotal: 1000, grandTotal: 29000 },
-    { period: '2026-12-05', label: '05 Dec 2026', invoiceCount: 1, subTotal: 22000, discountTotal: 1000, grandTotal: 21000 },
+    { period: '2026-12-02', label: '2026-12-02', invoiceCount: 2, subTotal: 30000, discountTotal: 1000, grandTotal: 29000 },
+    { period: '2026-12-05', label: '2026-12-05', invoiceCount: 1, subTotal: 22000, discountTotal: 1000, grandTotal: 21000 },
   ],
   ...over,
 })
@@ -60,8 +60,8 @@ const receiptsReport = (over: Partial<ReceiptsReportResponse> = {}): ReceiptsRep
     ],
   },
   rows: [
-    { period: '2026-12-02', label: '02 Dec 2026', paymentCount: 2, amount: 7500 },
-    { period: '2026-12-05', label: '05 Dec 2026', paymentCount: 1, amount: 5000 },
+    { period: '2026-12-02', label: '2026-12-02', paymentCount: 2, amount: 7500 },
+    { period: '2026-12-05', label: '2026-12-05', paymentCount: 1, amount: 5000 },
   ],
   ...over,
 })
@@ -373,6 +373,29 @@ describe('Sales report', () => {
     })
     expect(currentPath()).toContain('groupBy=Month')
     expect(await screen.findByRole('table', { name: 'Sales by month' })).toBeInTheDocument()
+  })
+
+  it('shows the month as "Dec 2026", not the server label "2026-12"', async () => {
+    server({
+      [SALES]: () =>
+        jsonResponse(
+          200,
+          salesReport({
+            groupBy: 'Month',
+            rows: [
+              { period: '2026-11-01', label: '2026-11', invoiceCount: 1, subTotal: 1000, discountTotal: 0, grandTotal: 1000 },
+              { period: '2026-12-01', label: '2026-12', invoiceCount: 2, subTotal: 2000, discountTotal: 0, grandTotal: 2000 },
+            ],
+          }),
+        ),
+    })
+    renderApp(['/reports/sales?from=2026-11-01&to=2026-12-31&groupBy=Month'])
+
+    const table = await screen.findByRole('table', { name: 'Sales by month' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('Nov 2026')
+    expect(rows[1]).toHaveTextContent('Dec 2026')
+    expect(table).not.toHaveTextContent('2026-12')
   })
 
   it('does not ask the server when the From date is after the To date', async () => {

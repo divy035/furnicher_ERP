@@ -8,7 +8,7 @@ import { SelectField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
 import { useCellLabel, useT } from '../../i18n/i18nContext'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
-import { formatDate, isRangeInvalid } from '../../lib/dates'
+import { formatDate, formatMonth, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { isGuid } from '../../lib/requestId'
 
@@ -106,7 +106,7 @@ export function SalesReport() {
                 <tbody>
                   {data.rows.map((row) => (
                     <tr key={row.period}>
-                      <td {...cell(groupBy === 'Day' ? 'Day' : 'Month')}>{row.label}</td>
+                      <td {...cell(groupBy === 'Day' ? 'Day' : 'Month')}>{groupBy === 'Day' ? formatDate(row.period) : formatMonth(row.period)}</td>
                       <td {...cell('Invoices')} className="num">{row.invoiceCount}</td>
                       <td {...cell('Sub-total')} className="num">{formatMoney(row.subTotal)}</td>
                       <td {...cell('Discount')} className="num">{formatMoney(row.discountTotal)}</td>

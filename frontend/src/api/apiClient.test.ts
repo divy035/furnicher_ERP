@@ -201,6 +201,27 @@ describe('apiRequest', () => {
       expect(((await apiRequest('/api/v1/busy').catch((e: unknown) => e)) as ApiError).message).toMatch(/wait a minute/i)
     })
 
+    it('says the server is stopped or restarting when a gateway answers 502/503/504 without a message', async () => {
+      installFakeApi({
+        'GET /api/v1/bad-gateway': () => new Response(null, { status: 502 }),
+        'GET /api/v1/unavailable': () => new Response('', { status: 503, headers: { 'Content-Type': 'text/html' } }),
+        'GET /api/v1/timeout': () => new Response(null, { status: 504 }),
+      })
+
+      for (const path of ['/api/v1/bad-gateway', '/api/v1/unavailable', '/api/v1/timeout']) {
+        const error = (await apiRequest(path).catch((e: unknown) => e)) as ApiError
+        expect(error.message, path).toMatch(/not reachable right now: it may be stopped or restarting/)
+        expect(error.message, path).not.toMatch(/something went wrong/i)
+      }
+    })
+
+    it('still shows the server\'s own message for a 503 that has one', async () => {
+      installFakeApi({ 'GET /api/v1/things': () => problem(503, 'Service unavailable', 'The database is being backed up.') })
+
+      const error = (await apiRequest('/api/v1/things').catch((e: unknown) => e)) as ApiError
+      expect(error.message).toBe('The database is being backed up.')
+    })
+
     it('reports an unreachable server as a network error with a clear message', async () => {
       const api = installFakeApi({})
       api.fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))

@@ -3,7 +3,7 @@ import { chooseOption, readOptions } from '../../test/dropdown'
 import { describe, expect, it } from 'vitest'
 import type { BalanceSummary, PaymentResponse } from '../../api/types'
 import { isGuid } from '../../lib/requestId'
-import { todayInIndia } from '../../lib/dates'
+import { formatDate, todayInIndia } from '../../lib/dates'
 import { bodyOf, installFakeApi, jsonResponse, problem, type FakeHandler } from '../../test/fakeApi'
 import { CUSTOMER_ID, balanceOf, customer, ledgerResponse, paymentResponse, twoEntries } from '../../test/fixtures'
 import { findHeading, renderApp, sessionHandlers, type User } from '../../test/renderApp'
@@ -45,8 +45,8 @@ describe('Record payment: the form', () => {
 
     expect(screen.getByText(/C-00012 · 98765 43210/)).toHaveTextContent('Balance right now: ₹9,000.00 Due')
     expect(screen.getByLabelText('Payment mode')).toHaveAttribute('data-value', 'Cash')
-    expect(screen.getByLabelText('Payment date')).toHaveValue(todayInIndia())
-    expect(screen.getByLabelText('Payment date')).toHaveAttribute('max', todayInIndia())
+    expect(screen.getByLabelText('Payment date')).toHaveValue(formatDate(todayInIndia()))
+    expect(screen.getByLabelText('Payment date')).toHaveAttribute('data-max', todayInIndia())
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', `/customers/${CUSTOMER_ID}`)
     expect(screen.getByRole('link', { name: '← Back to Ramesh Kumar' })).toBeInTheDocument()
   })
@@ -323,7 +323,7 @@ describe('Record payment: saving', () => {
     await user.click(saveButton()) // 1st try: the connection drops
     expect(await screen.findByRole('alert')).toHaveTextContent('It is safe to press “Save payment” again: the same payment is never recorded twice.')
     await user.click(saveButton()) // 2nd try, nothing changed
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong on the server/i))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/not reachable right now/))
     await user.type(amount(), '1') // now a different payment
     await user.click(saveButton())
 

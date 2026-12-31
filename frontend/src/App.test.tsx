@@ -81,7 +81,7 @@ describe('when nobody is logged in', () => {
 
     renderApp(['/customers'])
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Furniture Khata' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back' })).toBeInTheDocument()
     expect(screen.getByLabelText('User name')).toBeInTheDocument()
     expect(currentPath()).toBe('/login')
     expect(api.count('GET /api/v1/customers')).toBe(0)
@@ -213,7 +213,23 @@ describe('when nobody is logged in', () => {
       renderApp(['/login'])
 
       const logo = await screen.findByRole('img', { name: /OM INTERIOR/ })
-      expect(logo).toHaveAttribute('src', '/brand/om-interior-logo.svg')
+      expect(logo).toHaveAttribute('src', '/brand/om-interior-mark.svg')
+    })
+
+    it('can show the typed password and hide it again', async () => {
+      serverWithoutSession()
+      const user = renderApp(['/login'])
+      const box = await screen.findByLabelText('Password')
+      await user.type(box, 'Secret-123')
+      expect(box).toHaveAttribute('type', 'password')
+
+      await user.click(screen.getByRole('button', { name: 'Show password' }))
+      expect(box).toHaveAttribute('type', 'text')
+      expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true')
+
+      await user.click(screen.getByRole('button', { name: 'Hide password' }))
+      expect(box).toHaveAttribute('type', 'password')
+      expect(box).toHaveValue('Secret-123')
     })
 
     it('goes back to the page the visitor wanted, including its query', async () => {

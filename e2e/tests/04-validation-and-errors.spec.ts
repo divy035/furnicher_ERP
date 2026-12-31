@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
-  adminToken, apiClient, createCustomer, createItem, expect, paymentBody, saleBody, test, todayIst, uiLogin, unique, adminUser, adminPassword,
+  adminToken, apiClient, createCustomer, createItem, expect, paymentBody, saleBody, test, todayIst, uiLogin, unique, adminUser, adminPassword, pickItem,
 } from './support'
 
 const LEAKS = ['StackTrace', '   at ', 'Furniture.', 'System.', 'Microsoft.', 'SELECT ', 'Exception', '.cs:line', 'C:\\']
@@ -154,7 +154,7 @@ test.describe('validation and error handling: through the screens', () => {
     await page.goto(`/customers/${customer.id}`)
     await expect(page.getByRole('heading', { level: 1 })).toContainText('<img src=x onerror=')
     await page.goto('/customers')
-    await page.getByLabel(/Search/i).first().fill(evil.slice(-8))
+    await page.getByLabel('Search customers', { exact: true }).fill(evil.slice(-8)) // the list's own box, not the header search
     await expect(page.getByRole('link', { name: new RegExp(evil.slice(-8)) })).toBeVisible()
     expect(await page.title()).not.toBe('HACKED')
     expect(await page.locator('img[src="x"]').count()).toBe(0) // no <img> element was ever created from the name
@@ -203,8 +203,7 @@ test.describe('validation and error handling: through the screens', () => {
     await uiLogin(page, adminUser(), adminPassword())
 
     await page.goto(`/customers/${customer.id}/sale`)
-    await page.getByRole('combobox').fill(item.name)
-    await page.getByRole('option', { name: new RegExp(item.name) }).first().click()
+    await pickItem(page, item.name, new RegExp(item.name))
     await page.getByLabel('Quantity').fill('3')
     await page.getByRole('button', { name: 'Create invoice' }).click()
     await expect(page.getByRole('alert')).toBeVisible()

@@ -5,6 +5,7 @@ import { BalanceAmount } from '../../components/BalanceAmount'
 import { CsvDownload } from '../../components/CsvDownload'
 import { ExportButtons } from '../../components/ExportButtons'
 import { LoadError, Loading } from '../../components/Feedback'
+import { ListSearch } from '../../components/ListSearch'
 import { SelectField, TextField } from '../../components/FormFields'
 import { Pagination } from '../../components/Pagination'
 import { useApiData } from '../../hooks/useApiData'
@@ -69,22 +70,26 @@ export function OutstandingReport() {
   }
 
   const summary = data?.summary
+  // The first matches of the report itself, shown under the search box (no extra request).
+  const suggestions =
+    data && !loading && search !== '' && searchText.trim() === search
+      ? data.customers.items.slice(0, 5).map((c) => ({ id: c.customerId, title: c.name, detail: `${c.code} · ${c.phone}`, to: `/customers/${c.customerId}` }))
+      : undefined
 
   return (
     <section aria-labelledby="outstanding-heading">
       <h2 id="outstanding-heading">{t('Who owes (outstanding)')}</h2>
 
-      <form className="toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
-        <SelectField id="outstanding-type" label="Show" value={type} onChange={(value) => change({ type: value })} options={TYPE_OPTIONS} />
-        <TextField
+      <form className="toolbar list-toolbar" role="search" onSubmit={(event) => event.preventDefault()}>
+        <ListSearch
           id="outstanding-search"
           label="Search customers"
+          placeholder="Name, phone number or customer code"
           value={searchText}
           onChange={onSearchInput}
-          autoComplete="off"
-          maxLength={100}
-          hint="Name, phone number or customer code"
+          suggestions={suggestions}
         />
+        <SelectField id="outstanding-type" label="Show" value={type} onChange={(value) => change({ type: value })} options={TYPE_OPTIONS} />
         <TextField
           id="outstanding-min"
           label="Balance of at least (₹)"

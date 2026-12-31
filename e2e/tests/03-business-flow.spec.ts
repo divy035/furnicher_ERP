@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import {
   adminToken, apiClient, createCustomer, expect, idFromUrl, paymentBody, plain, rupees, squash, summaryText, test, todayIst,
-  unique, uiLogin, adminUser, adminPassword,
+  unique, uiLogin, adminUser, adminPassword, choose, pickItem,
 } from './support'
 
 /**
@@ -40,7 +40,7 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
     await page.getByLabel('Item code').fill(`SOFA-${tag}`.toUpperCase())
     await page.getByLabel('Name', { exact: true }).fill(sofaName)
     await page.getByLabel('Unit').fill('pcs')
-    await page.getByLabel('Category (optional)').selectOption({ label: `Furniture ${tag}` })
+    await choose(page, 'Category (optional)', `Furniture ${tag}`)
     await page.getByLabel('Selling price (₹)').fill('24999')
     await page.getByLabel('Cost price (₹, optional)').fill('15000')
     await page.getByLabel('Quantity in stock now').fill('10')
@@ -77,8 +77,7 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
 
     // invoice 1: two sofas, ₹500 off  =>  2 x 24,999 - 500 = 49,498
     await page.getByRole('link', { name: '+ Add sale' }).click()
-    await page.getByRole('combobox').fill(tag)
-    await page.getByRole('option', { name: new RegExp(sofaName) }).click() // both test items carry the tag, so pick the sofa by name
+    await pickItem(page, tag, new RegExp(sofaName)) // both test items carry the tag, so pick the sofa by name
     await page.getByLabel('Quantity').fill('2')
     await page.getByLabel('Discount (₹, optional)').fill('500')
     await page.getByRole('button', { name: 'Create invoice' }).click()
@@ -87,15 +86,14 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
 
     // invoice 2: the delivery service, ₹500
     await page.getByRole('link', { name: '+ Add sale' }).click()
-    await page.getByRole('combobox').fill(tag)
-    await page.getByRole('option', { name: new RegExp(deliveryName) }).click()
+    await pickItem(page, tag, new RegExp(deliveryName))
     await page.getByRole('button', { name: 'Create invoice' }).click()
     await page.waitForURL(/\/customers\/[0-9a-f-]{36}$/)
     await expect(page.getByText(/Invoice INV-\d+ created for ₹500\.00\./)).toBeVisible()
 
     // payment: ₹20,000 by UPI
     await page.getByRole('link', { name: '+ Record payment' }).click()
-    await page.getByLabel('Payment mode').selectOption('Upi')
+    await choose(page, 'Payment mode', 'UPI')
     await page.getByLabel('Amount received (₹)').fill('20000')
     await page.getByLabel('Reference or transaction ID (optional)').fill('UTR12345')
     await page.getByRole('button', { name: 'Save payment' }).click()
@@ -202,7 +200,8 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
     await page.getByRole('button', { name: 'Yes, reverse entry' }).click()
     await expect(page.getByText(/reversed\. The khata now has a matching entry; nothing was deleted\./)).toBeVisible()
     expect(await balance()).toBe(2500)
-    expect(await summaryText(page, 'Balance summary')).toContain('₹2,500.00 Due')
+    // the summary at the top is fetched again after the reversal: wait for that answer instead of reading it at once
+    await expect.poll(() => summaryText(page, 'Balance summary')).toContain('₹2,500.00 Due')
 
     // nothing was deleted: 4 original rows + invoice cancel + payment reversal + adjustment + its reversal = 8
     await page.waitForFunction(() => document.querySelectorAll('table.ledger-table tbody tr').length === 8)
@@ -241,7 +240,7 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
     expect((await admin.post('/api/v1/payments', paymentBody(sunita.id, 500))).status).toBe(201)
 
     await uiLogin(page, adminUser(), adminPassword())
-    await page.locator('.main-nav').getByRole('link', { name: 'Reports', exact: true }).click()
+    await page.locator('.main-nav').getByRole('link', { name: 'Who owes money', exact: true }).click()
     await page.waitForURL('**/reports/outstanding')
     await page.getByRole('heading', { level: 2, name: 'Who owes (outstanding)' }).waitFor()
 
@@ -255,7 +254,7 @@ test.describe.serial('business flow (Admin, through the screens)', () => {
     expect(plain(await page.locator('table tbody tr', { hasText: state.customerName! }).innerText())).toContain('₹2,500.00 Due')
 
     // "Both" shows the advance customer too
-    await page.getByLabel('Show').selectOption('All')
+    await choose(page, 'Show', 'Both')
     await page.getByRole('link', { name: `Sunita Devi ${tag}` }).waitFor()
     expect(plain(await page.locator('table tbody tr', { hasText: `Sunita Devi ${tag}` }).innerText())).toContain('₹500.00 Advance')
     const both = (await admin.get('/api/v1/reports/outstanding?type=All&page=1&pageSize=50')).json

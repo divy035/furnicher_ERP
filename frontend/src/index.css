@@ -669,60 +669,907 @@ a {
   margin: 0;
 }
 
+/* ---------- login page: one light mint background, story (left) + sign-in card (right) ---------- */
+
 .login-page {
+  --login-ink: #0f3f3e;
+  --login-muted: #4b6e6b;
+  --login-teal: #1f7a74;
+  --login-teal-2: #2a9d8f;
+  --login-gold: #e0a93b;
+  --login-gold-text: #a8720f;
+  --login-field: #f5fbfa;
+  --login-field-border: #cfe3df;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: 100vh;
   display: grid;
+  grid-template-columns: 1fr;
+  color: var(--login-ink);
+  background:
+    radial-gradient(38rem 38rem at -4% -10%, rgba(42, 157, 143, 0.26), transparent 70%),
+    radial-gradient(30rem 30rem at 42% 58%, rgba(120, 200, 190, 0.3), transparent 70%),
+    radial-gradient(32rem 30rem at 88% 110%, rgba(243, 201, 105, 0.3), transparent 70%),
+    linear-gradient(135deg, #eef8f6 0%, #d7eeea 55%, #c4e5df 100%);
+}
+
+/* The faint grid, fading out towards the edges. */
+.login-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(15, 63, 62, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 63, 62, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 35% 50%, #000 25%, transparent 80%);
+}
+
+.login-brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.25rem 1.25rem 0.25rem;
+}
+
+.login-brand p {
+  margin: 0;
+}
+
+.login-brand-top {
+  display: flex;
+  align-items: center;
+}
+
+.login-brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.login-brand-mark {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 63, 62, 0.18);
+}
+
+.login-brand-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+}
+
+.login-brand .login-brand-tagline {
+  margin-top: 0.3rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--login-muted);
+}
+
+/* On a phone only the logo shows; the story appears on wider screens. */
+.login-brand-story,
+.login-brand-bottom,
+.login-art {
+  display: none;
+}
+
+.login-brand .login-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.4rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 14px rgba(15, 63, 62, 0.08);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--login-teal);
+}
+
+.login-brand-pill svg {
+  color: var(--login-gold);
+}
+
+.login-brand-headline {
+  /* grows with the screen width, but also shrinks on a short screen so the page never needs scrolling */
+  font-size: clamp(1.9rem, min(3.4vw, 6.2vh), 3.6rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+/* "in one place." runs from the logo teal into gold, with a gold underline. */
+.login-brand-highlight {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 0.3rem;
+  color: var(--login-teal);
+  background: linear-gradient(90deg, var(--login-teal) 0%, var(--login-teal-2) 55%, var(--login-gold-text) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.login-brand-highlight::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--login-gold), transparent);
+  opacity: 0.75;
+}
+
+.login-brand .login-brand-text {
+  max-width: 34rem;
+  margin-top: 1.4rem;
+  font-size: 1.15rem;
+  line-height: 1.65;
+  color: var(--login-muted);
+}
+
+.login-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin: 1.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-point {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1.1rem 0.8rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 10px 26px rgba(15, 63, 62, 0.08);
+}
+
+.login-point strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.login-point strong + span {
+  font-size: 0.86rem;
+  color: var(--login-muted);
+}
+
+.login-point-icon {
+  flex: 0 0 auto;
+  display: grid;
   place-items: center;
-  padding: 1rem;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--login-teal), var(--login-teal-2));
+  color: #fff;
 }
 
-.login-card {
-  width: 100%;
-  max-width: 380px;
-  border-top: 4px solid var(--brand-light);
+.login-point-icon-gold {
+  background: linear-gradient(135deg, #f2c463, #d39a2c);
 }
 
-.login-card h1 {
-  text-align: center;
-  color: var(--brand-dark);
+.login-brand-bottom {
+  position: relative;
+  z-index: 1;
 }
 
-.login-card h1 + .muted {
-  text-align: center;
+.login-brand-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.65);
+  font-weight: 600;
+}
+
+.login-chip svg {
+  color: var(--login-teal);
+}
+
+/* The lamp, sofa and plant drawing. */
+.login-art {
+  position: absolute;
+  right: 0;
+  bottom: 4.5rem;
+  width: min(300px, 32%);
+  height: auto;
+  pointer-events: none;
+}
+
+.login-art-teal {
+  stroke: var(--login-teal);
+}
+
+.login-art-gold {
+  stroke: var(--login-gold);
+  fill: rgba(243, 201, 105, 0.32);
+}
+
+.login-art-fill {
+  fill: rgba(42, 157, 143, 0.13);
+}
+
+.login-art-floor {
+  stroke-opacity: 0.35;
+}
+
+/* The sign-in side. */
+.login-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 1rem 1.5rem;
 }
 
 .login-languages {
-  display: flex;
-  justify-content: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 18px rgba(15, 63, 62, 0.08);
+}
+
+.login-globe {
+  display: inline-flex;
+  padding: 0 0.3rem 0 0.4rem;
+  color: var(--login-muted);
 }
 
 .login-language {
   min-height: 36px;
-  padding: 0.25rem 0.7rem;
-  border: 1px solid var(--border);
+  padding: 0.25rem 0.8rem;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #fff;
+  background: transparent;
   font: inherit;
-  font-size: 0.9rem;
-  color: var(--text);
+  font-size: 0.95rem;
+  color: var(--login-muted);
   cursor: pointer;
 }
 
+.login-language:hover {
+  background: rgba(42, 157, 143, 0.1);
+  color: var(--login-ink);
+}
+
 .login-language[aria-checked='true'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand-dark);
+  background: linear-gradient(135deg, var(--login-teal), var(--login-teal-2));
+  color: #fff;
   font-weight: 700;
 }
 
-.login-logo {
-  display: block;
+/* The white card holding the form; the thin teal-to-gold strip sits on its top edge. */
+.login-card {
+  position: relative;
   width: 100%;
-  max-width: 240px;
-  height: auto;
-  margin: 0 auto 0.5rem;
+  max-width: 480px;
+  margin: auto 0;
+  padding: 2rem 1.4rem 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow:
+    0 30px 70px rgba(15, 63, 62, 0.16),
+    inset 0 2px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(16px);
+}
+
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 2.5rem;
+  right: 2.5rem;
+  height: 4px;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, var(--login-teal), var(--login-teal-2), var(--login-gold));
+}
+
+.login-form {
+  width: 100%;
+}
+
+.login-secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid rgba(42, 157, 143, 0.28);
+  border-radius: 999px;
+  background: rgba(42, 157, 143, 0.1);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--login-teal);
+}
+
+.login-secure-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2fbf8a;
+  box-shadow: 0 0 0 4px rgba(47, 191, 138, 0.18);
+}
+
+.login-form h1 {
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--login-ink);
+}
+
+.login-lead {
+  margin: 0.35rem 0 1.4rem;
+  font-size: 1.05rem;
+  color: var(--login-muted);
+}
+
+.login-error:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.login-error:not(:empty) {
+  border: 1px solid #f3c2bf;
+}
+
+.login-field label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--login-ink);
+}
+
+.login-field .field-hint {
+  color: var(--login-muted);
+}
+
+/* The box with an icon on the left (and the show-password eye on the right). */
+.login-input {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 54px;
+  padding: 0 0.5rem 0 1rem;
+  border: 1.5px solid var(--login-field-border);
+  border-radius: 14px;
+  background: var(--login-field);
+  color: var(--login-teal);
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.login-input:focus-within {
+  border-color: var(--login-teal-2);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(42, 157, 143, 0.16);
+}
+
+.login-input:has(input[aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+.field .login-input input:not([type='checkbox']) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--login-ink);
+  outline: none;
+}
+
+.login-input input::placeholder {
+  color: #7f9895;
+}
+
+.login-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--login-muted);
+  cursor: pointer;
+}
+
+.login-eye:hover:not(:disabled) {
+  background: rgba(42, 157, 143, 0.1);
+  color: var(--login-teal);
+}
+
+.login-eye:focus-visible {
+  outline: 2px solid var(--login-teal);
+}
+
+.button.login-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 0.5rem;
+  border: none;
+  border-radius: 14px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--login-teal) 0%, var(--login-teal-2) 100%);
+  box-shadow: 0 14px 28px rgba(31, 122, 116, 0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.button.login-submit:hover:not(:disabled) {
+  background: linear-gradient(135deg, #17635e 0%, var(--login-teal) 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 18px 32px rgba(31, 122, 116, 0.36);
+}
+
+.login-footer {
+  margin: 1.5rem 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--login-muted);
+}
+
+/* Tablet and up: the story shows above the card. */
+@media (min-width: 768px) {
+  .login-brand {
+    padding: 2.5rem 3rem 0.5rem;
+  }
+
+  .login-brand-story {
+    display: block;
+  }
+
+  .login-brand-bottom {
+    display: flex;
+  }
+
+  .login-panel {
+    padding: 1.5rem 3rem 2.5rem;
+  }
+
+  .login-card {
+    padding: 2.6rem 2.75rem 2rem;
+    border-radius: 28px;
+  }
+}
+
+/* Tablet and up: the language switch sits in the top-right corner, level with the logo, so it takes no
+   height away from the card. */
+@media (min-width: 768px) {
+  .login-languages {
+    position: absolute;
+    z-index: 2;
+    top: 2.5rem;
+    right: 3rem;
+  }
+}
+
+/* Tablet (portrait): the story is only the headline and one line, so story + card fit one screen. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .login-points,
+  .login-brand-bottom {
+    display: none;
+  }
+
+  .login-panel {
+    justify-content: center;
+    padding-top: 1rem;
+  }
+}
+
+/* Big screen: story on the left, card on the right, on the same background. */
+@media (min-width: 1024px) {
+  .login-page {
+    grid-template-columns: 1.15fr 1fr;
+  }
+
+  .login-brand {
+    justify-content: space-between;
+    min-height: 100vh;
+    padding: 2.5rem 1rem 2.5rem 3.5rem;
+  }
+
+  .login-panel {
+    justify-content: center;
+    min-height: 100vh;
+    padding: 5.5rem 3.5rem 1.5rem 1rem;
+  }
+
+  .login-languages {
+    right: 3.5rem;
+  }
+}
+
+/* The drawing only where there is room for it beside the chips. */
+@media (min-width: 1280px) {
+  .login-art {
+    display: block;
+  }
+}
+
+/* ----- No scrolling: the shorter the screen, the more compact the page (all widths). ----- */
+
+/* Phone: a smaller logo row and less space around the card. */
+@media (max-width: 767.98px) {
+  .login-brand {
+    padding: 0.85rem 1rem 0;
+  }
+
+  .login-brand-mark {
+    width: 44px;
+    height: 44px;
+  }
+
+  .login-brand-name {
+    font-size: 1.3rem;
+  }
+
+  .login-panel {
+    gap: 0.75rem;
+    padding: 0.6rem 0.85rem 0.85rem;
+  }
+
+  .login-languages {
+    margin-top: -0.25rem;
+  }
+
+  .login-card {
+    padding: 1.6rem 1.25rem 1.1rem;
+  }
+
+  .login-footer {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-height: 900px) {
+  .login-secure {
+    margin-bottom: 0.6rem;
+  }
+
+  .login-form h1 {
+    font-size: 2rem;
+  }
+
+  .login-lead {
+    margin-bottom: 1rem;
+  }
+
+  .field.login-field {
+    margin-bottom: 0.8rem;
+  }
+
+  .login-input {
+    min-height: 50px;
+  }
+
+  .field .login-input input:not([type='checkbox']) {
+    min-height: 46px;
+  }
+
+  .button.login-submit {
+    min-height: 52px;
+  }
+
+  .login-footer {
+    margin-top: 1rem;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 900px) {
+  .login-card {
+    padding: 2rem 2.4rem 1.5rem;
+  }
+
+  .login-points {
+    margin-top: 1.25rem;
+  }
+
+  .login-brand .login-brand-text {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-height: 760px) {
+  .login-secure {
+    display: none;
+  }
+
+  .login-form h1 {
+    font-size: 1.75rem;
+  }
+
+  .login-lead {
+    margin: 0.15rem 0 0.75rem;
+    font-size: 0.95rem;
+  }
+
+  .field.login-field {
+    margin-bottom: 0.65rem;
+  }
+
+  .login-field label {
+    font-size: 0.74rem;
+  }
+
+  .login-field .field-hint {
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .login-input {
+    min-height: 46px;
+  }
+
+  .field .login-input input:not([type='checkbox']) {
+    min-height: 42px;
+  }
+
+  .button.login-submit {
+    min-height: 48px;
+    margin-top: 0.25rem;
+  }
+
+  .form-error.login-error:not(:empty) {
+    margin-bottom: 0.6rem;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .login-footer {
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  .login-art {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 760px) {
+  .login-card {
+    padding: 1.6rem 2.2rem 1.2rem;
+  }
+
+  .login-panel {
+    padding-top: 4.75rem;
+    padding-bottom: 1rem;
+  }
+
+  .login-brand {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+
+  .login-languages {
+    top: 2rem;
+  }
+
+  .login-brand .login-brand-pill {
+    margin-bottom: 1rem;
+  }
+
+  .login-brand .login-brand-text {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-height: 680px) {
+  .login-lead {
+    display: none;
+  }
+
+  .login-form h1 {
+    margin-bottom: 0.75rem;
+    font-size: 1.6rem;
+  }
+
+  .login-card {
+    padding-top: 1.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .login-footer {
+    margin-top: 0.6rem;
+  }
+}
+
+/* A small laptop (1024-1279px wide): smaller points and chips so each row stays on one line. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .login-points {
+    flex-wrap: nowrap;
+    gap: 0.6rem;
+  }
+
+  .login-point {
+    gap: 0.55rem;
+    padding: 0.6rem 0.8rem 0.6rem 0.6rem;
+  }
+
+  .login-point-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .login-point strong {
+    font-size: 0.9rem;
+  }
+
+  .login-point strong + span {
+    font-size: 0.78rem;
+  }
+
+  .login-brand-chips {
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+  }
+
+  .login-chip {
+    min-height: 40px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Tablet (portrait): a lighter story and a slightly tighter card. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .login-brand .login-brand-pill {
+    display: none;
+  }
+
+  .login-brand .login-brand-text {
+    margin-top: 0.75rem;
+    font-size: 1.05rem;
+  }
+
+  .login-card {
+    padding: 2rem 2.4rem 1.5rem;
+  }
+
+  .login-secure {
+    margin-bottom: 0.6rem;
+  }
+
+  .login-lead {
+    margin-bottom: 1rem;
+  }
+
+  .field.login-field {
+    margin-bottom: 0.8rem;
+  }
+}
+
+/* A very short screen (an old phone, a laptop with a big browser toolbar). */
+@media (max-height: 620px) {
+  .login-brand {
+    padding-top: 0.6rem;
+  }
+
+  .field.login-field {
+    margin-bottom: 0.5rem;
+  }
+
+  .login-field .field-hint {
+    font-size: 0.74rem;
+  }
+
+  .login-input {
+    min-height: 44px;
+  }
+
+  .field .login-input input:not([type='checkbox']) {
+    min-height: 40px;
+  }
+
+  .button.login-submit {
+    min-height: 46px;
+  }
+
+  .login-card {
+    padding-top: 1rem;
+    padding-bottom: 0.85rem;
+  }
+
+  .login-form h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .login-footer {
+    margin-top: 0.45rem;
+  }
+}
+
+@media (max-width: 767.98px) and (max-height: 680px) {
+  .login-panel {
+    gap: 0.5rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .login-brand {
+    padding-top: 0.6rem;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 620px) {
+  .login-brand {
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .login-languages {
+    top: 1.25rem;
+  }
+
+  .login-panel {
+    padding-top: 4rem;
+    padding-bottom: 0.6rem;
+  }
+}
+
+/* Spaced-out capitals suit English only: in Gujarati and Hindi the spacing pulls joined letters apart. */
+:root:not([lang='en']) .login-brand-pill,
+:root:not([lang='en']) .login-secure,
+:root:not([lang='en']) .login-field label {
+  letter-spacing: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.login-submit,
+  .login-input {
+    transition: none;
+  }
+
+  .button.login-submit:hover:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* ---------- platform owner page ---------- */
@@ -927,6 +1774,9 @@ a.button-primary {
 /* ---------- list screens: "Search by" + search box + filters in one bar ---------- */
 
 .list-toolbar {
+  /* The bar's own width decides the layout (not the window), so it also works with the menu open
+     and with Windows display scaling (125%/150% makes a 1920px screen only ~1280 CSS px wide). */
+  container-type: inline-size;
   gap: 0.5rem 0.75rem;
   padding: 0.75rem;
   background: var(--card);
@@ -934,14 +1784,25 @@ a.button-primary {
   border-radius: 10px;
 }
 
+/* 9.5rem is the narrowest width where a date box still shows the whole "dd-mm-yyyy" and a
+   dropdown shows words like "All invoices" without cutting them. */
 .list-toolbar .field {
-  min-width: 8rem;
-  flex: 1 1 8rem;
+  min-width: min(100%, 9.5rem);
+  flex: 1 1 9.5rem;
 }
 
 .list-toolbar .field.list-search {
   min-width: min(100%, 20rem);
   flex: 3 1 20rem;
+}
+
+/* With three or more filters there is not room for everything on one line: the search box takes
+   the whole first line and the filters share the second line equally, instead of cutting the
+   dropdown words ("Customers wh…") or one filter dropping alone onto a line of its own. */
+@container (max-width: 76rem) {
+  .list-toolbar:has(> .field:nth-child(4)) > .field.list-search {
+    flex-basis: 100%;
+  }
 }
 
 /* The search box (with a magnifier icon inside). */
@@ -1023,6 +1884,8 @@ a.button-primary {
 }
 
 .dropdown-value {
+  /* A flex child will not shrink below its text unless told so: a long choice must not widen the page on a phone. */
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1268,6 +2131,9 @@ strong.balance-advance {
 /* ---------- tables ---------- */
 
 .table-wrap {
+  /* position: relative keeps a hidden caption (.sr-only is absolutely placed) inside this scroll box;
+     without it the caption sits at the far right of a wide table and widens the whole page. */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1463,6 +2329,11 @@ strong.balance-advance {
   height: 1.2rem;
 }
 
+/* A fieldset is "min-width: min-content" by default, so its content could make it wider than a phone screen. */
+fieldset {
+  min-width: 0;
+}
+
 .form-section,
 .line-card {
   margin: 0 0 1rem;
@@ -1496,7 +2367,9 @@ strong.balance-advance {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.5rem 1rem;
-  align-items: start;
+  /* Boxes line up at the bottom, so a label that wraps onto two lines ("Discount (₹, optional)")
+     does not push its box lower than the others. */
+  align-items: end;
 }
 
 .line-total {
@@ -2251,5 +3124,456 @@ strong.balance-advance {
 
   .quote-table tr {
     break-inside: avoid;
+  }
+}
+
+/* ---------- date box + calendar (components/DateField.tsx) ---------- */
+
+.date-field {
+  position: relative;
+}
+
+.date-box {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.25rem 0 0.7rem;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: #fff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.date-box:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(35, 128, 125, 0.16);
+}
+
+.date-box.date-box-invalid {
+  border-color: var(--danger);
+}
+
+.date-box.date-box-invalid:focus-within {
+  box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.14);
+}
+
+.date-box.date-box-disabled {
+  background: #f1f4f4;
+  opacity: 0.7;
+}
+
+.date-box-icon {
+  flex: 0 0 auto;
+  color: var(--brand);
+}
+
+/* The text box inside: the outer box draws the border and the focus ring. */
+.field .date-box .date-input,
+.date-box .date-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 0.2rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+}
+
+.date-box .date-input::placeholder {
+  color: #94a3a3;
+  letter-spacing: 0.04em;
+}
+
+.date-tag {
+  flex: 0 0 auto;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--tag);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.date-tag.date-tag-today {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.date-open {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.date-open:hover:not(:disabled),
+.date-open[aria-expanded='true'] {
+  background: var(--brand);
+  color: #fff;
+}
+
+.date-open:disabled {
+  cursor: not-allowed;
+}
+
+.date-open svg {
+  transition: transform 0.15s;
+}
+
+.date-open[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* The calendar. */
+.date-pop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.4rem);
+  left: 0;
+  width: 20rem;
+  max-width: 92vw;
+  padding: 0.8rem 0.8rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 20px 44px rgba(15, 63, 62, 0.2);
+  font-weight: 400;
+  color: var(--text);
+  animation: date-pop-in 0.14s ease-out;
+}
+
+.date-pop::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 1.5rem;
+  right: 1.5rem;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, var(--brand), var(--brand-light), #e0a93b);
+}
+
+.date-pop-end {
+  left: auto;
+  right: 0;
+}
+
+.date-pop-up {
+  top: auto;
+  bottom: calc(100% + 0.4rem);
+}
+
+@keyframes date-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.date-backdrop {
+  display: none;
+}
+
+.date-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-bottom: 0.4rem;
+}
+
+.date-nav {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.date-nav:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.date-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.date-pop-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 38px;
+  padding: 0.2rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #16302f;
+  cursor: pointer;
+}
+
+.date-pop-title:hover {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.date-pop-title svg {
+  color: var(--brand);
+  transition: transform 0.15s;
+}
+
+.date-pop-title .date-title-up {
+  transform: rotate(180deg);
+}
+
+.date-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  table-layout: fixed;
+}
+
+.date-grid th {
+  padding: 0.3rem 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.date-grid th.date-sunday {
+  color: #c0392b;
+}
+
+.date-grid td {
+  padding: 0;
+  text-align: center;
+}
+
+.date-day {
+  width: 100%;
+  min-height: 38px;
+  aspect-ratio: 1;
+  max-height: 42px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.92rem;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.date-day:hover:not(:disabled) {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.date-day.is-sunday {
+  color: #c0392b;
+}
+
+.date-day.is-outside {
+  color: #a9b6b6;
+}
+
+.date-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--brand);
+  font-weight: 700;
+  color: var(--brand-dark);
+}
+
+.date-day.is-selected,
+.date-day.is-selected:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--brand), var(--brand-light));
+  box-shadow: 0 4px 12px rgba(35, 128, 125, 0.32);
+  font-weight: 700;
+  color: #fff;
+}
+
+.date-day:disabled {
+  color: #cdd6d6;
+  cursor: not-allowed;
+}
+
+.date-day:focus-visible,
+.date-month:focus-visible,
+.date-quick:focus-visible,
+.date-nav:focus-visible,
+.date-pop-title:focus-visible {
+  outline: 3px solid #1a73e8;
+  outline-offset: 1px;
+}
+
+.date-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  padding: 0.35rem 0 0.2rem;
+}
+
+.date-month {
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.date-month:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.date-month[aria-pressed='true'] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--brand), var(--brand-light));
+  color: #fff;
+}
+
+.date-month:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.date-pop-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.date-quick {
+  min-height: 36px;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid #b9dcda;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.date-quick:hover:not(:disabled) {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.date-quick:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.date-quick.date-clear {
+  margin-left: auto;
+  border-color: var(--border);
+  background: #fff;
+  color: var(--muted);
+}
+
+.date-quick.date-clear:hover {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Phone: the calendar comes up from the bottom of the screen, big enough for a thumb. */
+@media (max-width: 599.98px) {
+  .date-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(15, 40, 40, 0.38);
+  }
+
+  .date-pop,
+  .date-pop.date-pop-end,
+  .date-pop.date-pop-up {
+    position: fixed;
+    z-index: 61;
+    top: auto;
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    width: auto;
+    max-width: none;
+    padding: 1rem 0.9rem 0.9rem;
+    border-radius: 22px;
+    animation-name: date-sheet-in;
+    animation-duration: 0.18s;
+  }
+
+  .date-day {
+    min-height: 44px;
+    max-height: 48px;
+    font-size: 1rem;
+  }
+
+  .date-quick {
+    min-height: 42px;
+    flex: 1 1 auto;
+  }
+
+  .date-quick.date-clear {
+    margin-left: 0;
+  }
+}
+
+@keyframes date-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .date-pop,
+  .date-box,
+  .date-open,
+  .date-open svg,
+  .date-day,
+  .date-pop-title svg {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media print {
+  .date-pop,
+  .date-backdrop,
+  .date-open {
+    display: none;
   }
 }

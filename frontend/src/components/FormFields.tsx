@@ -1,4 +1,5 @@
 import { useT } from '../i18n/i18nContext'
+import { DateField } from './DateField'
 import { Dropdown } from './Dropdown'
 
 // Labels, hints, options and error messages are given in English and translated here, so every form follows
@@ -26,7 +27,8 @@ interface TextFieldProps extends FieldShared {
   type?: 'text' | 'email' | 'tel' | 'date' | 'password'
   inputMode?: 'text' | 'decimal' | 'numeric' | 'tel' | 'email'
   maxLength?: number
-  /** Latest allowed value for a date box (a date in the future is not accepted by the server). */
+  /** Latest allowed value for a date box (a date in the future is not accepted by the server).
+   *  A date box (type "date") is the app's own DateField: "31 Dec 2026" plus a calendar. */
   max?: string
   autoComplete?: string
   multiline?: boolean
@@ -58,7 +60,18 @@ export function TextField(props: TextFieldProps) {
           {t(hint)}
         </p>
       )}
-      {multiline ? (
+      {props.type === 'date' ? (
+        <DateField
+          id={id}
+          value={value}
+          onChange={onChange}
+          max={props.max}
+          disabled={disabled}
+          required={required}
+          invalid={Boolean(error)}
+          describedBy={describedBy(id, hint, error)}
+        />
+      ) : multiline ? (
         <textarea {...common} rows={props.rows ?? 3} onChange={(event) => onChange(event.target.value)} />
       ) : (
         <input

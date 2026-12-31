@@ -33,7 +33,7 @@ describe('readApiError', () => {
     const empty = await readApiError(new Response(null, { status: 404 }))
     const brokenJson = await readApiError(new Response('{not json', { status: 500, headers: { 'Content-Type': 'application/json' } }))
 
-    expect(html.message).toMatch(/something went wrong/i)
+    expect(html.message).toMatch(/not reachable right now/) // a gateway page: the server is stopped or restarting
     expect(empty.message).toBe('This record was not found.')
     expect(brokenJson.status).toBe(500)
     expect(html.code).toBeUndefined()

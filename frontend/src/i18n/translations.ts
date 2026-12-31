@@ -877,5 +877,46 @@ export const translations: Record<string, readonly [gu: string, hi: string]> = {
   'Making invoice…': ['બિલ બની રહ્યું છે…', 'बिल बन रहा है…'],
   'Choose the customer whose khata gets this invoice.': ['જેના ખાતામાં આ બિલ જશે તે ગ્રાહક પસંદ કરો.', 'जिसके खाते में यह बिल जाएगा वह ग्राहक चुनें।'],
   'Choose the work item to bill.': ['બિલ માટે કામની આઇટમ પસંદ કરો.', 'बिल के लिए काम की आइटम चुनें।'],
+  'The server is not reachable right now: it may be stopped or restarting. Please try again in a minute. If it continues, tell the administrator.': [
+    'સર્વર અત્યારે મળતું નથી: કદાચ બંધ છે અથવા ફરી શરૂ થઈ રહ્યું છે. એક મિનિટ પછી ફરી પ્રયત્ન કરો. વારંવાર થાય તો એડમિનિસ્ટ્રેટરને જણાવો.',
+    'सर्वर अभी नहीं मिल रहा: शायद बंद है या फिर से शुरू हो रहा है। एक मिनट बाद फिर कोशिश करें। बार-बार हो तो एडमिनिस्ट्रेटर को बताएँ।',
+  ],
+  // date box and its calendar
+  Today: ['આજે', 'आज'],
+  Yesterday: ['ગઈકાલે', 'बीता कल'],
+  Clear: ['ખાલી કરો', 'खाली करें'],
+  'Open the calendar': ['કેલેન્ડર ખોલો', 'कैलेंडर खोलें'],
+  'Choose a date': ['તારીખ પસંદ કરો', 'तारीख चुनें'],
+  'Previous month': ['પાછલો મહિનો', 'पिछला महीना'],
+  'Next month': ['આગલો મહિનો', 'अगला महीना'],
+  'Previous year': ['પાછલું વર્ષ', 'पिछला साल'],
+  'Next year': ['આગલું વર્ષ', 'अगला साल'],
+  'Choose month and year': ['મહિનો અને વર્ષ પસંદ કરો', 'महीना और साल चुनें'],
+  'Back to the days': ['દિવસો પર પાછા', 'दिनों पर वापस'],
+
+  // login page
+  'Furniture & interior ERP': ['ફર્નિચર અને ઇન્ટિરિયર ERP', 'फ़र्नीचर और इंटीरियर ERP'],
+  'Every order, every rupee,': ['દરેક ઓર્ડર, દરેક રૂપિયો,', 'हर ऑर्डर, हर रुपया,'],
+  'in one place.': ['એક જ જગ્યાએ.', 'एक ही जगह।'],
+  "Quotations, invoices, receipts, stock and every customer's khata: clear, safe and always up to date.": [
+    'ભાવપત્રક, બિલ, રસીદ, સ્ટોક અને દરેક ગ્રાહકનું ખાતું: સ્પષ્ટ, સુરક્ષિત અને હંમેશાં અપ-ટુ-ડેટ.',
+    'कोटेशन, बिल, रसीद, स्टॉक और हर ग्राहक का खाता: साफ़, सुरक्षित और हमेशा अप-टू-डेट।',
+  ],
+  'What you can do here': ['અહીં તમે શું કરી શકો', 'यहाँ आप क्या कर सकते हैं'],
+  Khata: ['ખાતું', 'खाता'],
+  'Safe & private': ['સુરક્ષિત અને ખાનગી', 'सुरक्षित और निजी'],
+  'Only your team can see it': ['ફક્ત તમારી ટીમ જ જોઈ શકે', 'सिर्फ़ आपकी टीम ही देख सकती है'],
+  'Every rupee counted': ['દરેક રૂપિયાનો હિસાબ', 'हर रुपये का हिसाब'],
+  'Khata always up to date': ['ખાતું હંમેશાં અપ-ટુ-ડેટ', 'खाता हमेशा अप-टू-डेट'],
+  'Secure sign in': ['સુરક્ષિત લૉગ ઇન', 'सुरक्षित लॉग इन'],
+  'Welcome back': ['ફરી સ્વાગત છે', 'फिर से स्वागत है'],
+  'Enter your user name': ['તમારું યુઝર નામ લખો', 'अपना यूज़र नाम लिखें'],
+  'Enter your password': ['તમારો પાસવર્ડ લખો', 'अपना पासवर्ड लिखें'],
+  'Show password': ['પાસવર્ડ બતાવો', 'पासवर्ड दिखाएँ'],
+  'Hide password': ['પાસવર્ડ છુપાવો', 'पासवर्ड छुपाएँ'],
+  'Forgot your password? Ask your Admin to reset it.': [
+    'પાસવર્ડ ભૂલી ગયા? તમારા એડમિનને રીસેટ કરવા કહો.',
+    'पासवर्ड भूल गए? अपने एडमिन से रीसेट करवाएँ।',
+  ],
   // @@end
 }

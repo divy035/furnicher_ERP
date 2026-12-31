@@ -30,7 +30,7 @@ test.describe('production surface', () => {
     expect(headers['referrer-policy']).toBe('no-referrer')
     expect(headers['cache-control']).toBe('no-cache')
     expect(headers['server']).toBeUndefined()
-    await expect(page.getByRole('heading', { level: 1, name: 'Furniture Khata' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back' })).toBeVisible()
 
     // Inline scripts and <style> blocks would be blocked by that policy: make sure the app has none.
     expect(await page.locator('script:not([src])').count()).toBe(0)

@@ -8,7 +8,7 @@ import { SelectField } from '../../components/FormFields'
 import { useApiData } from '../../hooks/useApiData'
 import { useCellLabel, useT } from '../../i18n/i18nContext'
 import { readChoice, readDate, useListParams } from '../../hooks/useListParams'
-import { formatDate, isRangeInvalid } from '../../lib/dates'
+import { formatDate, formatMonth, isRangeInvalid } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { PAYMENT_MODE_OPTIONS, modeLabel } from '../../lib/paymentModes'
 import { isGuid } from '../../lib/requestId'
@@ -135,7 +135,7 @@ export function ReceiptsReport() {
                 <tbody>
                   {data.rows.map((row) => (
                     <tr key={row.period}>
-                      <td {...cell(groupBy === 'Day' ? 'Day' : 'Month')}>{row.label}</td>
+                      <td {...cell(groupBy === 'Day' ? 'Day' : 'Month')}>{groupBy === 'Day' ? formatDate(row.period) : formatMonth(row.period)}</td>
                       <td {...cell('Payments')} className="num">{row.paymentCount}</td>
                       <td {...cell('Amount received')} className="num">{formatMoney(row.amount)}</td>
                     </tr>
